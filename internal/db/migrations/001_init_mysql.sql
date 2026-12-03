@@ -4,11 +4,26 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(191) UNIQUE,
     password_hash VARCHAR(255),
     full_name VARCHAR(191) NOT NULL,
-    role VARCHAR(50) NOT NULL DEFAULT 'admin',
+    role VARCHAR(50) NOT NULL DEFAULT 'administrator',
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    allowed_menus VARCHAR(1000) NOT NULL DEFAULT '["dashboard","accounting","contacts","documents","gallery","esurat","structural"]',
     auth_provider VARCHAR(50) NOT NULL DEFAULT 'local',
     google_id VARCHAR(191),
     avatar_url VARCHAR(500),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS structural_members (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(191) NOT NULL,
+    position_type VARCHAR(30) NOT NULL,
+    position_title VARCHAR(191) NOT NULL,
+    nip VARCHAR(100) NOT NULL DEFAULT '',
+    phone VARCHAR(60) NOT NULL DEFAULT '',
+    email VARCHAR(191) NOT NULL DEFAULT '',
+    is_active INT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS company_settings (
@@ -124,6 +139,7 @@ CREATE TABLE IF NOT EXISTS documents (
     purpose VARCHAR(1000) NOT NULL DEFAULT '',
     notes VARCHAR(1000) NOT NULL DEFAULT '',
     signed_by VARCHAR(191) NOT NULL DEFAULT '',
+    signed_title VARCHAR(191) NOT NULL DEFAULT '',
     accounting_tx_id BIGINT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

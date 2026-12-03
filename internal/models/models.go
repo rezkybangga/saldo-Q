@@ -1,14 +1,29 @@
 package models
 
 type User struct {
-	ID           int64  `json:"id"`
-	Username     string `json:"username"`
-	Email        string `json:"email"`
-	FullName     string `json:"full_name"`
-	Role         string `json:"role"`
-	AuthProvider string `json:"auth_provider"`
-	AvatarURL    string `json:"avatar_url"`
-	CreatedAt    string `json:"created_at"`
+	ID           int64    `json:"id"`
+	Username     string   `json:"username"`
+	Email        string   `json:"email"`
+	FullName     string   `json:"full_name"`
+	Role         string   `json:"role"`
+	Status       string   `json:"status"`
+	AllowedMenus []string `json:"allowed_menus"`
+	AuthProvider string   `json:"auth_provider"`
+	AvatarURL    string   `json:"avatar_url"`
+	CreatedAt    string   `json:"created_at"`
+}
+
+type StructuralMember struct {
+	ID            int64  `json:"id"`
+	FullName      string `json:"full_name"`
+	PositionType  string `json:"position_type"`
+	PositionTitle string `json:"position_title"`
+	NIP           string `json:"nip"`
+	Phone         string `json:"phone"`
+	Email         string `json:"email"`
+	IsActive      bool   `json:"is_active"`
+	CreatedAt     string `json:"created_at"`
+	UpdatedAt     string `json:"updated_at"`
 }
 
 type CompanySettings struct {
@@ -136,6 +151,7 @@ type Document struct {
 	Purpose          string         `json:"purpose"`
 	Notes            string         `json:"notes"`
 	SignedBy         string         `json:"signed_by"`
+	SignedTitle      string         `json:"signed_title"`
 	AccountingTxID   *int64         `json:"accounting_tx_id"`
 	Items            []DocumentItem `json:"items"`
 	CreatedAt        string         `json:"created_at"`

@@ -13,11 +13,26 @@
   import Documents from './lib/components/Documents.svelte';
   import Gallery from './lib/components/Gallery.svelte';
   import ESurat from './lib/components/ESurat.svelte';
+  import Struktural from './lib/components/Struktural.svelte';
+  import UserManagement from './lib/components/UserManagement.svelte';
   import Settings from './lib/components/Settings.svelte';
 
   let activePage = 'dashboard';
   let sidebarCollapsed = false;
   let mobileMenuOpen = false;
+
+  function canAccess(user, pageId) {
+    if (!user) return false;
+    if (user.role === 'administrator' || user.role === 'admin') return true;
+    if (pageId === 'users') return false;
+    return (user.allowed_menus || []).includes(pageId);
+  }
+
+  function pickInitialPage(user) {
+    if (!user) return 'dashboard';
+    if (canAccess(user, 'dashboard')) return 'dashboard';
+    return (user.allowed_menus && user.allowed_menus[0]) || 'dashboard';
+  }
 
   onMount(async () => {
     const params = new URLSearchParams(window.location.search);
@@ -32,6 +47,7 @@
     try {
       const user = await apiFetch('/api/auth/me', { notifyError: false });
       currentUser.set(user);
+      activePage = pickInitialPage(user);
       if (authStatus === 'google_success') {
         alerts.success(`Selamat datang, ${user.full_name || user.username}!`, 'Login Google Berhasil');
         window.history.replaceState({}, '', window.location.pathname);
@@ -53,9 +69,9 @@
     }
   }
 
-  async function handleAuthenticated() {
+  async function handleAuthenticated(e) {
     await loadCompanySettings();
-    activePage = 'dashboard';
+    activePage = pickInitialPage(e.detail || $currentUser);
   }
 
   async function handleLogout() {
@@ -68,6 +84,14 @@
     } finally {
       currentUser.set(null);
       activePage = 'dashboard';
+    }
+  }
+
+  function handleNavigate(pageId) {
+    if (canAccess($currentUser, pageId)) {
+      activePage = pageId;
+    } else {
+      alerts.error('Anda tidak memiliki izin membuka menu tersebut.', 'Akses Dibatasi');
     }
   }
 </script>
@@ -96,13 +120,18 @@
       bind:activePage
       bind:collapsed={sidebarCollapsed}
       bind:mobileOpen={mobileMenuOpen}
-      on:navigate={(e) => (activePage = e.detail)}
+      on:navigate={(e) => handleNavigate(e.detail)}
       on:logout={handleLogout}
     />
 
     <main class="main-area">
-      {#if activePage === 'dashboard'}
-        <Dashboard on:navigate={(e) => (activePage = e.detail)} />
+      {#if !canAccess($currentUser, activePage)}
+        <div class="card" style="text-align:center; padding:42px;">
+          <h3 style="margin-top:0;">Belum Ada Menu yang Diizinkan</h3>
+          <p style="color:#64748b;">Hubungi Administrator untuk mencentang menu akses bagi akun Anda.</p>
+        </div>
+      {:else if activePage === 'dashboard'}
+        <Dashboard on:navigate={(e) => handleNavigate(e.detail)} />
       {:else if activePage === 'accounting'}
         <Accounting />
       {:else if activePage === 'contacts'}
@@ -113,6 +142,10 @@
         <Gallery />
       {:else if activePage === 'esurat'}
         <ESurat />
+      {:else if activePage === 'structural'}
+        <Struktural />
+      {:else if activePage === 'users'}
+        <UserManagement />
       {:else if activePage === 'settings'}
         <Settings />
       {/if}

@@ -7,6 +7,10 @@
 
   let letters = [];
   let contacts = [];
+  let structuralMembers = [];
+  let selectedSenderId = '';
+  let selectedParty1Id = '';
+  let selectedDriverId = '';
   let filterType = '';
   let search = '';
 
@@ -16,7 +20,16 @@
 
   let form = createEmptyLetter('SURAT_JALAN');
 
+  function getDefaultDirector() {
+    return (
+      structuralMembers.find((m) => m.position_type === 'DIREKTUR') ||
+      structuralMembers[0] ||
+      null
+    );
+  }
+
   function defaultPayload(type) {
+    const dir = getDefaultDirector();
     if (type === 'SURAT_JALAN') {
       return {
         driver_name: '',
@@ -37,8 +50,8 @@
       };
     }
     return {
-      party1_name: $companySettings.leader_name || 'Administrator',
-      party1_title: $companySettings.leader_title || 'Direktur',
+      party1_name: dir ? dir.full_name : $companySettings.leader_name || 'Administrator',
+      party1_title: dir ? dir.position_title : $companySettings.leader_title || 'Direktur',
       party1_company: $companySettings.company_name || 'PT Saldo-Q Nusantara',
       party2_name: '',
       party2_title: 'Pimpinan / Penanggung Jawab',
@@ -55,6 +68,7 @@
   }
 
   function createEmptyLetter(type = 'SURAT_JALAN') {
+    const dir = getDefaultDirector();
     const defaultSubject =
       type === 'SURAT_JALAN'
         ? 'Pengiriman Barang / Material'
@@ -72,8 +86,8 @@
       recipient_title: 'Pimpinan / Bagian Pengadaan',
       recipient_address: '',
       recipient_phone: '',
-      sender_name: $companySettings.leader_name || 'Administrator',
-      sender_title: $companySettings.leader_title || 'Direktur',
+      sender_name: dir ? dir.full_name : $companySettings.leader_name || 'Administrator',
+      sender_title: dir ? dir.position_title : $companySettings.leader_title || 'Direktur',
       attachment: type === 'SURAT_PENAWARAN' ? '1 Berkas' : '-',
       status: 'TERKIRIM',
       payload: defaultPayload(type),
@@ -84,12 +98,14 @@
 
   async function loadAll() {
     try {
-      const [lData, cData] = await Promise.all([
+      const [lData, cData, sData] = await Promise.all([
         apiFetch(`/api/letters?letter_type=${encodeURIComponent(filterType)}&q=${encodeURIComponent(search)}`),
         apiFetch('/api/contacts'),
+        apiFetch('/api/structural?active_only=1'),
       ]);
       letters = lData || [];
       contacts = cData || [];
+      structuralMembers = sData || [];
     } catch {
       // handled
     }
@@ -114,11 +130,23 @@
   function openNew(type) {
     editingId = null;
     form = createEmptyLetter(type);
+    const dir = getDefaultDirector();
+    selectedSenderId = dir ? String(dir.id) : '';
+    selectedParty1Id = dir ? String(dir.id) : '';
+    selectedDriverId = '';
     showModal = true;
   }
 
   function openEdit(letter) {
     editingId = letter.id;
+    const payload = { ...defaultPayload(letter.letter_type), ...parsePayload(letter) };
+    const matchedSender = structuralMembers.find((m) => m.full_name === letter.sender_name);
+    const matchedParty1 = structuralMembers.find((m) => m.full_name === payload.party1_name);
+    const matchedDriver = structuralMembers.find((m) => m.full_name === payload.driver_name);
+    selectedSenderId = matchedSender ? String(matchedSender.id) : '';
+    selectedParty1Id = matchedParty1 ? String(matchedParty1.id) : '';
+    selectedDriverId = matchedDriver ? String(matchedDriver.id) : '';
+
     form = {
       letter_type: letter.letter_type,
       letter_number: letter.letter_number,
@@ -133,9 +161,35 @@
       sender_title: letter.sender_title || '',
       attachment: letter.attachment || '-',
       status: letter.status,
-      payload: { ...defaultPayload(letter.letter_type), ...parsePayload(letter) },
+      payload,
     };
     showModal = true;
+  }
+
+  function pickSender() {
+    const m = structuralMembers.find((x) => String(x.id) === String(selectedSenderId));
+    if (m) {
+      form.sender_name = m.full_name;
+      form.sender_title = m.position_title;
+    }
+  }
+
+  function pickParty1() {
+    const m = structuralMembers.find((x) => String(x.id) === String(selectedParty1Id));
+    if (m) {
+      form.payload.party1_name = m.full_name;
+      form.payload.party1_title = m.position_title;
+      form.sender_name = m.full_name;
+      form.sender_title = m.position_title;
+      selectedSenderId = String(m.id);
+    }
+  }
+
+  function pickDriver() {
+    const m = structuralMembers.find((x) => String(x.id) === String(selectedDriverId));
+    if (m) {
+      form.payload.driver_name = m.full_name;
+    }
   }
 
   function pickContact() {
@@ -429,8 +483,14 @@
           <div class="sub-section">
             <div class="grid-2">
               <div class="form-group">
-                <label class="form-label">Nama Pengirim / Driver</label>
-                <input class="input" type="text" placeholder="Contoh: Ahmad" bind:value={form.payload.driver_name} />
+                <label class="form-label">Pengirim / Driver (Link Struktural atau Ketik)</label>
+                <select class="select" bind:value={selectedDriverId} on:change={pickDriver} style="margin-bottom:6px;">
+                  <option value="">-- Pilih Pegawai dari Struktural (Opsional) --</option>
+                  {#each structuralMembers as sm}
+                    <option value={String(sm.id)}>[{sm.position_type === 'DIREKTUR' ? 'Direktur' : 'Pegawai'}] {sm.full_name} — {sm.position_title}</option>
+                  {/each}
+                </select>
+                <input class="input" type="text" placeholder="Nama pengirim / driver" bind:value={form.payload.driver_name} />
               </div>
               <div class="form-group">
                 <label class="form-label">Nomor Kendaraan / Ekspedisi</label>
@@ -525,14 +585,28 @@
           <div class="sub-section">
             <div class="grid-2">
               <div>
-                <h4 style="margin:0 0 8px;">Pihak Pertama (Perusahaan Anda)</h4>
+                <h4 style="margin:0 0 8px;">Pihak Pertama (Link dari Struktural)</h4>
                 <div class="form-group">
-                  <label class="form-label">Nama Penandatangan I</label>
-                  <input class="input" type="text" bind:value={form.payload.party1_name} />
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Jabatan Pihak I</label>
-                  <input class="input" type="text" bind:value={form.payload.party1_title} />
+                  <label class="form-label">Pilih Penandatangan Pihak I (Direktur / Pegawai)</label>
+                  <select class="select" bind:value={selectedParty1Id} on:change={pickParty1}>
+                    {#if structuralMembers.length === 0}
+                      <option value="">{form.payload.party1_name} ({form.payload.party1_title})</option>
+                    {:else}
+                      {#if !selectedParty1Id && form.payload.party1_name}
+                        <option value="">{form.payload.party1_name} ({form.payload.party1_title})</option>
+                      {/if}
+                      {#each structuralMembers as sm}
+                        <option value={String(sm.id)}>
+                          [{sm.position_type === 'DIREKTUR' ? 'Direktur' : 'Pegawai'}] {sm.full_name} — {sm.position_title}
+                        </option>
+                      {/each}
+                    {/if}
+                  </select>
+                  {#if form.payload.party1_name}
+                    <div style="font-size:0.75rem; color:#2563eb; font-weight:600; margin-top:4px;">
+                      TTD Pihak I: {form.payload.party1_name} ({form.payload.party1_title})
+                    </div>
+                  {/if}
                 </div>
                 <div class="form-group">
                   <label class="form-label">Instansi / Perusahaan Pihak I</label>
@@ -586,16 +660,30 @@
           </div>
         {/if}
 
-        <div class="grid-2" style="margin-top:12px;">
-          <div class="form-group">
-            <label class="form-label">Nama Pengirim / Penandatangan</label>
-            <input class="input" type="text" bind:value={form.sender_name} />
+        {#if form.letter_type !== 'SURAT_KERJASAMA'}
+          <div class="form-group" style="margin-top:12px;">
+            <label class="form-label">Penandatangan TTD (Link Otomatis dari Struktural)</label>
+            <select class="select" bind:value={selectedSenderId} on:change={pickSender}>
+              {#if structuralMembers.length === 0}
+                <option value="">{form.sender_name} ({form.sender_title})</option>
+              {:else}
+                {#if !selectedSenderId && form.sender_name}
+                  <option value="">{form.sender_name} ({form.sender_title || 'Penandatangan'})</option>
+                {/if}
+                {#each structuralMembers as sm}
+                  <option value={String(sm.id)}>
+                    [{sm.position_type === 'DIREKTUR' ? 'Direktur' : 'Pegawai'}] {sm.full_name} — {sm.position_title}
+                  </option>
+                {/each}
+              {/if}
+            </select>
+            {#if form.sender_name}
+              <div style="font-size:0.75rem; color:#2563eb; font-weight:600; margin-top:4px;">
+                TTD: {form.sender_name} ({form.sender_title})
+              </div>
+            {/if}
           </div>
-          <div class="form-group">
-            <label class="form-label">Jabatan Pengirim</label>
-            <input class="input" type="text" bind:value={form.sender_title} />
-          </div>
-        </div>
+        {/if}
 
         <div style="display:flex; justify-content:flex-end; gap:10px;">
           <button type="button" class="btn btn-outline" on:click={() => (showModal = false)}>Batal</button>
@@ -689,6 +777,7 @@
               <div>Hormat Kami,</div>
               <div class="sign-space"></div>
               <div style="font-weight:800; text-decoration:underline;">{previewLetter.sender_name || $companySettings.leader_name}</div>
+              <div style="font-size:0.8rem; color:#64748b;">{previewLetter.sender_title || $companySettings.leader_title}</div>
             </div>
           </div>
 

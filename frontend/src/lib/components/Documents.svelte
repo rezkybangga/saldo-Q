@@ -7,6 +7,8 @@
 
   let documents = [];
   let contacts = [];
+  let structuralMembers = [];
+  let selectedSignerId = '';
   let filterType = '';
   let search = '';
 
@@ -16,7 +18,16 @@
 
   let form = createEmptyForm('INVOICE');
 
+  function getDefaultSigner() {
+    return (
+      structuralMembers.find((m) => m.position_type === 'DIREKTUR') ||
+      structuralMembers[0] ||
+      null
+    );
+  }
+
   function createEmptyForm(type = 'INVOICE') {
+    const signer = getDefaultSigner();
     return {
       doc_type: type,
       doc_number: '',
@@ -33,7 +44,8 @@
       payment_method: 'Transfer Bank',
       purpose: '',
       notes: '',
-      signed_by: $companySettings.leader_name || 'Administrator',
+      signed_by: signer ? signer.full_name : $companySettings.leader_name || 'Administrator',
+      signed_title: signer ? signer.position_title : $companySettings.leader_title || 'Direktur',
       items: [{ item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }],
     };
   }
@@ -42,12 +54,14 @@
 
   async function loadAll() {
     try {
-      const [docsData, contactData] = await Promise.all([
+      const [docsData, contactData, structData] = await Promise.all([
         apiFetch(`/api/documents?doc_type=${encodeURIComponent(filterType)}&q=${encodeURIComponent(search)}`),
         apiFetch('/api/contacts'),
+        apiFetch('/api/structural?active_only=1'),
       ]);
       documents = docsData || [];
       contacts = contactData || [];
+      structuralMembers = structData || [];
     } catch {
       // handled
     }
@@ -64,11 +78,15 @@
   function openNew(type) {
     editingId = null;
     form = createEmptyForm(type);
+    const def = getDefaultSigner();
+    selectedSignerId = def ? String(def.id) : '';
     showForm = true;
   }
 
   function openEdit(doc) {
     editingId = doc.id;
+    const matchedSigner = structuralMembers.find((m) => m.full_name === doc.signed_by);
+    selectedSignerId = matchedSigner ? String(matchedSigner.id) : '';
     form = {
       doc_type: doc.doc_type,
       doc_number: doc.doc_number,
@@ -86,11 +104,20 @@
       purpose: doc.purpose || '',
       notes: doc.notes || '',
       signed_by: doc.signed_by || '',
+      signed_title: doc.signed_title || matchedSigner?.position_title || $companySettings.leader_title || 'Direktur',
       items: doc.items && doc.items.length
         ? doc.items.map((it) => ({ ...it }))
         : [{ item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }],
     };
     showForm = true;
+  }
+
+  function pickSigner() {
+    const m = structuralMembers.find((x) => String(x.id) === String(selectedSignerId));
+    if (m) {
+      form.signed_by = m.full_name;
+      form.signed_title = m.position_title;
+    }
   }
 
   function pickContact() {
@@ -443,8 +470,26 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">Penandatangan</label>
-            <input class="input" type="text" bind:value={form.signed_by} />
+            <label class="form-label">Penandatangan / TTD (Link dari Struktural)</label>
+            <select class="select" bind:value={selectedSignerId} on:change={pickSigner}>
+              {#if structuralMembers.length === 0}
+                <option value="">{form.signed_by} ({form.signed_title})</option>
+              {:else}
+                {#if !selectedSignerId && form.signed_by}
+                  <option value="">{form.signed_by} ({form.signed_title || 'Penandatangan'})</option>
+                {/if}
+                {#each structuralMembers as sm}
+                  <option value={String(sm.id)}>
+                    [{sm.position_type === 'DIREKTUR' ? 'Direktur' : 'Pegawai'}] {sm.full_name} — {sm.position_title}
+                  </option>
+                {/each}
+              {/if}
+            </select>
+            {#if form.signed_by}
+              <div style="font-size:0.74rem; color:#2563eb; font-weight:600;">
+                TTD: {form.signed_by} ({form.signed_title || $companySettings.leader_title})
+              </div>
+            {/if}
           </div>
           <div class="form-group">
             <label class="form-label">Status</label>
@@ -516,6 +561,7 @@
                 <div>{$companySettings.city}, {formatDateID(previewDoc.doc_date)}</div>
                 <div style="height:64px;"></div>
                 <div style="font-weight:800; text-decoration:underline;">{previewDoc.signed_by || $companySettings.leader_name}</div>
+                <div style="font-size:0.8rem; color:#64748b;">{previewDoc.signed_title || $companySettings.leader_title}</div>
               </div>
             </div>
           </div>
@@ -574,7 +620,7 @@
               <div style="font-size:0.82rem; color:#64748b;">Hormat Kami,</div>
               <div style="height:60px;"></div>
               <div style="font-weight:800; text-decoration:underline;">{previewDoc.signed_by || $companySettings.leader_name}</div>
-              <div style="font-size:0.8rem; color:#64748b;">{$companySettings.leader_title}</div>
+              <div style="font-size:0.8rem; color:#64748b;">{previewDoc.signed_title || $companySettings.leader_title}</div>
             </div>
           </div>
         {/if}

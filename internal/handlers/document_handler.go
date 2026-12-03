@@ -20,7 +20,7 @@ func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 		SELECT id, doc_type, doc_number, doc_date, due_date, contact_id,
 		       recipient_name, recipient_address, recipient_phone, status,
 		       subtotal, discount, tax_percent, tax_amount, total,
-		       payment_method, purpose, notes, signed_by, accounting_tx_id,
+		       payment_method, purpose, notes, signed_by, signed_title, accounting_tx_id,
 		       created_at, updated_at
 		FROM documents
 		WHERE 1=1
@@ -56,7 +56,7 @@ func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 			&d.ID, &d.DocType, &d.DocNumber, &d.DocDate, &d.DueDate, &cid,
 			&d.RecipientName, &d.RecipientAddress, &d.RecipientPhone, &d.Status,
 			&d.Subtotal, &d.Discount, &d.TaxPercent, &d.TaxAmount, &d.Total,
-			&d.PaymentMethod, &d.Purpose, &d.Notes, &d.SignedBy, &txid,
+			&d.PaymentMethod, &d.Purpose, &d.Notes, &d.SignedBy, &d.SignedTitle, &txid,
 			&d.CreatedAt, &d.UpdatedAt,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal membaca data dokumen")
@@ -90,14 +90,14 @@ func (a *App) GetDocument(w http.ResponseWriter, r *http.Request) {
 		SELECT id, doc_type, doc_number, doc_date, due_date, contact_id,
 		       recipient_name, recipient_address, recipient_phone, status,
 		       subtotal, discount, tax_percent, tax_amount, total,
-		       payment_method, purpose, notes, signed_by, accounting_tx_id,
+		       payment_method, purpose, notes, signed_by, signed_title, accounting_tx_id,
 		       created_at, updated_at
 		FROM documents WHERE id = ?
 	`), id).Scan(
 		&d.ID, &d.DocType, &d.DocNumber, &d.DocDate, &d.DueDate, &cid,
 		&d.RecipientName, &d.RecipientAddress, &d.RecipientPhone, &d.Status,
 		&d.Subtotal, &d.Discount, &d.TaxPercent, &d.TaxAmount, &d.Total,
-		&d.PaymentMethod, &d.Purpose, &d.Notes, &d.SignedBy, &txid,
+		&d.PaymentMethod, &d.Purpose, &d.Notes, &d.SignedBy, &d.SignedTitle, &txid,
 		&d.CreatedAt, &d.UpdatedAt,
 	)
 	if err != nil {
@@ -168,12 +168,12 @@ func (a *App) CreateDocument(w http.ResponseWriter, r *http.Request) {
 			doc_type, doc_number, doc_date, due_date, contact_id,
 			recipient_name, recipient_address, recipient_phone, status,
 			subtotal, discount, tax_percent, tax_amount, total,
-			payment_method, purpose, notes, signed_by
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			payment_method, purpose, notes, signed_by, signed_title
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		req.DocType, req.DocNumber, req.DocDate, req.DueDate, req.ContactID,
 		req.RecipientName, req.RecipientAddress, req.RecipientPhone, req.Status,
 		req.Subtotal, req.Discount, req.TaxPercent, req.TaxAmount, req.Total,
-		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy,
+		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy, req.SignedTitle,
 	)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Gagal menyimpan dokumen (nomor mungkin duplikat)")
@@ -241,13 +241,13 @@ func (a *App) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 			doc_date = ?, due_date = ?, contact_id = ?,
 			recipient_name = ?, recipient_address = ?, recipient_phone = ?, status = ?,
 			subtotal = ?, discount = ?, tax_percent = ?, tax_amount = ?, total = ?,
-			payment_method = ?, purpose = ?, notes = ?, signed_by = ?,
+			payment_method = ?, purpose = ?, notes = ?, signed_by = ?, signed_title = ?,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?`),
 		req.DocDate, req.DueDate, req.ContactID,
 		req.RecipientName, req.RecipientAddress, req.RecipientPhone, req.Status,
 		req.Subtotal, req.Discount, req.TaxPercent, req.TaxAmount, req.Total,
-		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy, id,
+		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy, req.SignedTitle, id,
 	)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Gagal memperbarui dokumen")

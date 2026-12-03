@@ -4,11 +4,26 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT UNIQUE,
     password_hash TEXT,
     full_name TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'admin',
+    role TEXT NOT NULL DEFAULT 'administrator',
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    allowed_menus TEXT NOT NULL DEFAULT '["dashboard","accounting","contacts","documents","gallery","esurat","structural"]',
     auth_provider TEXT NOT NULL DEFAULT 'local',
     google_id TEXT,
     avatar_url TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS structural_members (
+    id BIGSERIAL PRIMARY KEY,
+    full_name TEXT NOT NULL,
+    position_type TEXT NOT NULL CHECK (position_type IN ('DIREKTUR', 'PEGAWAI')),
+    position_title TEXT NOT NULL,
+    nip TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS company_settings (
@@ -119,6 +134,7 @@ CREATE TABLE IF NOT EXISTS documents (
     purpose TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     signed_by TEXT NOT NULL DEFAULT '',
+    signed_title TEXT NOT NULL DEFAULT '',
     accounting_tx_id BIGINT REFERENCES accounting_transactions(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP

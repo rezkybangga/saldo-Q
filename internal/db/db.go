@@ -25,6 +25,9 @@ var initPG string
 //go:embed migrations/001_init_mysql.sql
 var initMySQL string
 
+const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat"]`
+const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","structural","users","settings"]`
+
 type Store struct {
 	Conn       *sql.DB
 	IsPostgres bool
@@ -64,10 +67,9 @@ func Open(databaseURL, sqlitePath string) (*Store, error) {
 	}
 
 	store := &Store{Conn: conn}
-	if err := seedDefaultAdmin(store); err != nil {
-		return nil, fmt.Errorf("seed default admin: %w", err)
+	if err := finalizeInit(store); err != nil {
+		return nil, err
 	}
-
 	return store, nil
 }
 
@@ -84,8 +86,8 @@ func openPostgres(dsn string) (*Store, error) {
 		return nil, fmt.Errorf("run postgres migration: %w", err)
 	}
 	store := &Store{Conn: conn, IsPostgres: true}
-	if err := seedDefaultAdmin(store); err != nil {
-		return nil, fmt.Errorf("seed default admin: %w", err)
+	if err := finalizeInit(store); err != nil {
+		return nil, err
 	}
 	return store, nil
 }
@@ -107,10 +109,81 @@ func openMySQL(raw string) (*Store, error) {
 		return nil, fmt.Errorf("run mysql/tidb migration: %w", err)
 	}
 	store := &Store{Conn: conn, IsMySQL: true}
-	if err := seedDefaultAdmin(store); err != nil {
-		return nil, fmt.Errorf("seed default admin: %w", err)
+	if err := finalizeInit(store); err != nil {
+		return nil, err
 	}
 	return store, nil
+}
+
+func finalizeInit(store *Store) error {
+	if err := ensureMigrations(store); err != nil {
+		return fmt.Errorf("ensure migrations: %w", err)
+	}
+	if err := seedDefaultAdmin(store); err != nil {
+		return fmt.Errorf("seed default admin: %w", err)
+	}
+	if err := seedDefaultStructural(store); err != nil {
+		return fmt.Errorf("seed default structural: %w", err)
+	}
+	return nil
+}
+
+func ensureMigrations(s *Store) error {
+	if err := ensureColumn(s, "users", "status", "VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "users", "allowed_menus", "VARCHAR(1000) NOT NULL DEFAULT '"+AllMenusJSON+"'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "documents", "signed_title", "VARCHAR(191) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	// Normalize legacy 'admin' role to 'administrator'
+	_, _ = s.Conn.Exec(`UPDATE users SET role = 'administrator' WHERE role = 'admin'`)
+	return nil
+}
+
+func ensureColumn(s *Store, table, column, colDef string) error {
+	exists, err := columnExists(s, table, column)
+	if err != nil || exists {
+		return err
+	}
+	_, err = s.Conn.Exec(fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, table, column, colDef))
+	return err
+}
+
+func columnExists(s *Store, table, column string) (bool, error) {
+	if s.IsPostgres {
+		var count int
+		err := s.Conn.QueryRow(
+			`SELECT COUNT(*) FROM information_schema.columns WHERE table_name = $1 AND column_name = $2`,
+			table, column,
+		).Scan(&count)
+		return count > 0, err
+	}
+	if s.IsMySQL {
+		var count int
+		err := s.Conn.QueryRow(
+			`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+			table, column,
+		).Scan(&count)
+		return count > 0, err
+	}
+	rows, err := s.Conn.Query(fmt.Sprintf(`PRAGMA table_info(%s)`, table))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil && name == column {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func toMySQLDSN(raw string) (string, error) {
@@ -203,9 +276,29 @@ func seedDefaultAdmin(s *Store) error {
 	}
 
 	_, err = s.Conn.Exec(
-		s.Rebind(`INSERT INTO users (username, email, password_hash, full_name, role, auth_provider)
-		 VALUES (?, ?, ?, ?, ?, ?)`),
-		"admin", "admin@saldo-q.local", string(hash), "Administrator", "admin", "local",
+		s.Rebind(`INSERT INTO users (username, email, password_hash, full_name, role, status, allowed_menus, auth_provider)
+		 VALUES (?, ?, ?, ?, 'administrator', 'ACTIVE', ?, 'local')`),
+		"admin", "admin@saldo-q.local", string(hash), "Administrator", AllMenusJSON,
+	)
+	return err
+}
+
+func seedDefaultStructural(s *Store) error {
+	var count int
+	if err := s.Conn.QueryRow(`SELECT COUNT(*) FROM structural_members`).Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+
+	leaderName := "Administrator"
+	leaderTitle := "Direktur"
+	_ = s.Conn.QueryRow(`SELECT leader_name, leader_title FROM company_settings WHERE id = 1`).Scan(&leaderName, &leaderTitle)
+
+	_, err := s.Conn.Exec(
+		s.Rebind(`INSERT INTO structural_members (full_name, position_type, position_title, is_active) VALUES (?, 'DIREKTUR', ?, 1)`),
+		leaderName, leaderTitle,
 	)
 	return err
 }

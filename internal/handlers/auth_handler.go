@@ -2,16 +2,62 @@ package handlers
 
 import (
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"saldo-q/internal/auth"
+	"saldo-q/internal/db"
 	"saldo-q/internal/models"
 )
 
 const oauthStateCookie = "saldoq_oauth_state"
+
+var allMenuIDs = []string{
+	"dashboard",
+	"accounting",
+	"contacts",
+	"documents",
+	"gallery",
+	"esurat",
+	"structural",
+	"users",
+	"settings",
+}
+
+func isAdminRole(role string) bool {
+	r := strings.ToLower(strings.TrimSpace(role))
+	return r == "administrator" || r == "admin"
+}
+
+func normalizeRole(role string) string {
+	r := strings.ToLower(strings.TrimSpace(role))
+	if r == "" {
+		return "pegawai"
+	}
+	if r == "admin" {
+		return "administrator"
+	}
+	return r
+}
+
+func parseAllowedMenus(raw, role string) []string {
+	if isAdminRole(role) {
+		out := make([]string, len(allMenuIDs))
+		copy(out, allMenuIDs)
+		return out
+	}
+	var menus []string
+	if strings.TrimSpace(raw) != "" {
+		_ = json.Unmarshal([]byte(raw), &menus)
+	}
+	if menus == nil {
+		menus = []string{}
+	}
+	return menus
+}
 
 func (a *App) AuthProviders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, "", map[string]any{
@@ -27,19 +73,25 @@ func (a *App) Me(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var u models.User
-	var email sql.NullString
-	var avatar sql.NullString
+	var email, avatar, menusRaw sql.NullString
 	err := a.DB.QueryRow(
-		a.q(`SELECT id, username, email, full_name, role, auth_provider, avatar_url, created_at
+		a.q(`SELECT id, username, email, full_name, role, status, allowed_menus, auth_provider, avatar_url, created_at
 		 FROM users WHERE id = ?`),
 		claims.UserID,
-	).Scan(&u.ID, &u.Username, &email, &u.FullName, &u.Role, &u.AuthProvider, &avatar, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &email, &u.FullName, &u.Role, &u.Status, &menusRaw, &u.AuthProvider, &avatar, &u.CreatedAt)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Akun tidak ditemukan")
 		return
 	}
+	if strings.ToUpper(u.Status) != "ACTIVE" {
+		auth.ClearSessionCookie(w)
+		writeError(w, http.StatusForbidden, "Akun Anda belum aktif atau sedang menunggu verifikasi Administrator")
+		return
+	}
+	u.Role = normalizeRole(u.Role)
 	u.Email = email.String
 	u.AvatarURL = avatar.String
+	u.AllowedMenus = parseAllowedMenus(menusRaw.String, u.Role)
 
 	writeJSON(w, http.StatusOK, "", u)
 }
@@ -61,15 +113,13 @@ func (a *App) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var u models.User
-	var passwordHash sql.NullString
-	var email sql.NullString
-	var avatar sql.NullString
+	var passwordHash, email, avatar, menusRaw sql.NullString
 
 	err := a.DB.QueryRow(
-		a.q(`SELECT id, username, email, password_hash, full_name, role, auth_provider, avatar_url, created_at
+		a.q(`SELECT id, username, email, password_hash, full_name, role, status, allowed_menus, auth_provider, avatar_url, created_at
 		 FROM users WHERE username = ? OR email = ? LIMIT 1`),
 		req.Username, req.Username,
-	).Scan(&u.ID, &u.Username, &email, &passwordHash, &u.FullName, &u.Role, &u.AuthProvider, &avatar, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &email, &passwordHash, &u.FullName, &u.Role, &u.Status, &menusRaw, &u.AuthProvider, &avatar, &u.CreatedAt)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Username atau password salah")
 		return
@@ -80,8 +130,20 @@ func (a *App) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	statusUpper := strings.ToUpper(strings.TrimSpace(u.Status))
+	if statusUpper == "PENDING" {
+		writeError(w, http.StatusForbidden, "Akun Anda sedang menunggu verifikasi Administrator.")
+		return
+	}
+	if statusUpper == "REJECTED" {
+		writeError(w, http.StatusForbidden, "Pendaftaran akun Anda ditolak oleh Administrator.")
+		return
+	}
+
+	u.Role = normalizeRole(u.Role)
 	u.Email = email.String
 	u.AvatarURL = avatar.String
+	u.AllowedMenus = parseAllowedMenus(menusRaw.String, u.Role)
 
 	token, err := auth.SignToken(auth.Claims{
 		UserID:   u.ID,
@@ -134,18 +196,19 @@ func (a *App) Register(w http.ResponseWriter, r *http.Request) {
 
 	id, err := a.Store.InsertAndGetID(
 		a.DB,
-		`INSERT INTO users (username, email, password_hash, full_name, role, auth_provider)
-		 VALUES (?, ?, ?, ?, 'staff', 'local')`,
-		req.Username, emailVal, hash, req.FullName,
+		`INSERT INTO users (username, email, password_hash, full_name, role, status, allowed_menus, auth_provider)
+		 VALUES (?, ?, ?, ?, 'pegawai', 'PENDING', ?, 'local')`,
+		req.Username, emailVal, hash, req.FullName, db.DefaultPegawaiMenus,
 	)
 	if err != nil {
 		writeError(w, http.StatusConflict, "Username atau email sudah terdaftar")
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, "Akun berhasil didaftarkan! Silakan login.", map[string]any{
+	writeJSON(w, http.StatusCreated, "Pendaftaran berhasil! Akun Anda menunggu verifikasi Administrator.", map[string]any{
 		"id":       id,
 		"username": req.Username,
+		"status":   "PENDING",
 	})
 }
 
@@ -263,12 +326,12 @@ func (a *App) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var userID int64
-	var username, role string
+	var username, role, status string
 
 	err = a.DB.QueryRow(
-		a.q(`SELECT id, username, role FROM users WHERE google_id = ? OR email = ? LIMIT 1`),
+		a.q(`SELECT id, username, role, status FROM users WHERE google_id = ? OR email = ? LIMIT 1`),
 		info.Sub, info.Email,
-	).Scan(&userID, &username, &role)
+	).Scan(&userID, &username, &role, &status)
 
 	if err == sql.ErrNoRows {
 		username = strings.Split(info.Email, "@")[0]
@@ -284,18 +347,32 @@ func (a *App) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		if fullName == "" {
 			fullName = username
 		}
+
+		// If active administrator already exists, new Google registrations require admin verification
+		var activeAdmins int
+		_ = a.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE role IN ('administrator', 'admin') AND status = 'ACTIVE'`).Scan(&activeAdmins)
+		newRole := "pegawai"
+		newStatus := "PENDING"
+		newMenus := db.DefaultPegawaiMenus
+		if activeAdmins == 0 {
+			newRole = "administrator"
+			newStatus = "ACTIVE"
+			newMenus = db.AllMenusJSON
+		}
+
 		var insErr error
 		userID, insErr = a.Store.InsertAndGetID(
 			a.DB,
-			`INSERT INTO users (username, email, full_name, role, auth_provider, google_id, avatar_url)
-			 VALUES (?, ?, ?, 'admin', 'google', ?, ?)`,
-			username, info.Email, fullName, info.Sub, info.Picture,
+			`INSERT INTO users (username, email, full_name, role, status, allowed_menus, auth_provider, google_id, avatar_url)
+			 VALUES (?, ?, ?, ?, ?, ?, 'google', ?, ?)`,
+			username, info.Email, fullName, newRole, newStatus, newMenus, info.Sub, info.Picture,
 		)
 		if insErr != nil {
 			http.Redirect(w, r, redirectBase+"?auth_error="+url.QueryEscape("Gagal menyimpan pengguna Google"), http.StatusTemporaryRedirect)
 			return
 		}
-		role = "admin"
+		role = newRole
+		status = newStatus
 	} else if err == nil {
 		_, _ = a.DB.Exec(
 			a.q(`UPDATE users SET google_id = ?, avatar_url = COALESCE(NULLIF(?, ''), avatar_url) WHERE id = ?`),
@@ -306,6 +383,17 @@ func (a *App) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	statusUpper := strings.ToUpper(strings.TrimSpace(status))
+	if statusUpper == "PENDING" {
+		http.Redirect(w, r, redirectBase+"?auth_error="+url.QueryEscape("Akun Google ("+info.Email+") berhasil terdaftar dan sedang menunggu verifikasi Administrator."), http.StatusTemporaryRedirect)
+		return
+	}
+	if statusUpper == "REJECTED" {
+		http.Redirect(w, r, redirectBase+"?auth_error="+url.QueryEscape("Akun Google ("+info.Email+") ditolak oleh Administrator."), http.StatusTemporaryRedirect)
+		return
+	}
+
+	role = normalizeRole(role)
 	token, err := auth.SignToken(auth.Claims{
 		UserID:   userID,
 		Username: username,

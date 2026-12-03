@@ -86,6 +86,19 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	api.HandleFunc("GET /api/settings", app.GetSettings)
 	api.HandleFunc("PUT /api/settings", app.UpdateSettings)
 
+	// User Management (Administrator only)
+	api.HandleFunc("GET /api/users", app.ListUsers)
+	api.HandleFunc("POST /api/users", app.CreateUser)
+	api.HandleFunc("PUT /api/users/{id}", app.UpdateUser)
+	api.HandleFunc("POST /api/users/{id}/verify", app.VerifyUser)
+	api.HandleFunc("DELETE /api/users/{id}", app.DeleteUser)
+
+	// Struktural (Direktur & Pegawai)
+	api.HandleFunc("GET /api/structural", app.ListStructuralMembers)
+	api.HandleFunc("POST /api/structural", app.CreateStructuralMember)
+	api.HandleFunc("PUT /api/structural/{id}", app.UpdateStructuralMember)
+	api.HandleFunc("DELETE /api/structural/{id}", app.DeleteStructuralMember)
+
 	mux.Handle("/api/", auth.RequireAuth(cfg.SessionSecret, api))
 
 	if !cfg.IsVercel {
