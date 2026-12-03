@@ -48,8 +48,8 @@ func Load() Config {
 		DBPath:             getEnv("DB_PATH", "./data/saldoq.db"),
 		UploadDir:          getEnv("UPLOAD_DIR", "./uploads"),
 		SessionSecret:      getEnv("SESSION_SECRET", "saldoq-dev-secret-change-in-production"),
-		GoogleClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
-		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
+		GoogleClientID:     cleanClientID(getEnv("GOOGLE_CLIENT_ID", "")),
+		GoogleClientSecret: strings.Trim(getEnv("GOOGLE_CLIENT_SECRET", ""), `"' `),
 		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", defaultRedirect),
 		IsVercel:           isVercel,
 	}
@@ -57,6 +57,14 @@ func Load() Config {
 
 func (c Config) GoogleOAuthEnabled() bool {
 	return c.GoogleClientID != "" && c.GoogleClientSecret != ""
+}
+
+func cleanClientID(v string) string {
+	v = strings.Trim(strings.TrimSpace(v), `"'`)
+	v = strings.TrimPrefix(v, "https://")
+	v = strings.TrimPrefix(v, "http://")
+	v = strings.TrimSuffix(v, "/")
+	return v
 }
 
 func getEnv(key, fallback string) string {

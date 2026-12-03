@@ -173,10 +173,6 @@
         <span class="oauth-pill">Setup .env</span>
       {/if}
     </button>
-
-    <div class="demo-hint">
-      Akun bawaan: <strong>admin</strong> / <strong>admin123</strong>
-    </div>
   </div>
 </div>
 
@@ -337,16 +333,5 @@
     border-radius: 999px;
     background: #fef3c7;
     color: #92400e;
-  }
-
-  .demo-hint {
-    margin-top: 16px;
-    text-align: center;
-    font-size: 0.78rem;
-    color: #64748b;
-    background: #f8fafc;
-    padding: 8px 12px;
-    border-radius: 10px;
-    border: 1px dashed #cbd5e1;
   }
 </style>
