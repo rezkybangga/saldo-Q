@@ -22,6 +22,7 @@ var allMenuIDs = []string{
 	"documents",
 	"gallery",
 	"esurat",
+	"assets",
 	"structural",
 	"users",
 	"settings",

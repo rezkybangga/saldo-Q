@@ -197,3 +197,34 @@ CREATE TABLE IF NOT EXISTS letters (
     INDEX idx_letters_type (letter_type),
     FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS company_assets (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    asset_code VARCHAR(100) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL,
+    category VARCHAR(100) NOT NULL DEFAULT 'Kendaraan',
+    specifications MEDIUMTEXT NOT NULL,
+    quantity DOUBLE NOT NULL DEFAULT 1,
+    unit_value DOUBLE NOT NULL DEFAULT 0,
+    total_value DOUBLE NOT NULL DEFAULT 0,
+    purchase_date VARCHAR(20) NOT NULL DEFAULT '',
+    condition_status VARCHAR(50) NOT NULL DEFAULT 'Baik',
+    location VARCHAR(255) NOT NULL DEFAULT '',
+    completeness_notes MEDIUMTEXT NOT NULL,
+    item_photo MEDIUMTEXT NOT NULL,
+    created_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_assets_category (category),
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS asset_attachments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    asset_id BIGINT NOT NULL,
+    doc_label VARCHAR(191) NOT NULL DEFAULT 'Surat Kelengkapan',
+    file_path MEDIUMTEXT NOT NULL,
+    original_name VARCHAR(255) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (asset_id) REFERENCES company_assets(id) ON DELETE CASCADE
+);

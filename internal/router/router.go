@@ -17,6 +17,7 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 
 	if !cfg.IsVercel {
 		_ = os.MkdirAll(filepath.Join(cfg.UploadDir, "gallery"), 0o755)
+		_ = os.MkdirAll(filepath.Join(cfg.UploadDir, "assets"), 0o755)
 	}
 
 	store, err := db.Open(cfg.DatabaseURL, cfg.DBPath)
@@ -98,6 +99,15 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	api.HandleFunc("POST /api/structural", app.CreateStructuralMember)
 	api.HandleFunc("PUT /api/structural/{id}", app.UpdateStructuralMember)
 	api.HandleFunc("DELETE /api/structural/{id}", app.DeleteStructuralMember)
+
+	// Aset Perusahaan
+	api.HandleFunc("GET /api/assets", app.ListAssets)
+	api.HandleFunc("GET /api/assets/{id}", app.GetAsset)
+	api.HandleFunc("POST /api/assets", app.CreateAsset)
+	api.HandleFunc("PUT /api/assets/{id}", app.UpdateAsset)
+	api.HandleFunc("POST /api/assets/{id}/attachments", app.AddAssetAttachment)
+	api.HandleFunc("DELETE /api/assets/attachments/{id}", app.DeleteAssetAttachment)
+	api.HandleFunc("DELETE /api/assets/{id}", app.DeleteAsset)
 
 	mux.Handle("/api/", auth.RequireAuth(cfg.SessionSecret, api))
 

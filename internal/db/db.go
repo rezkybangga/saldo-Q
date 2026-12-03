@@ -25,8 +25,8 @@ var initPG string
 //go:embed migrations/001_init_mysql.sql
 var initMySQL string
 
-const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat"]`
-const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","structural","users","settings"]`
+const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat","assets"]`
+const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","assets","structural","users","settings"]`
 
 type Store struct {
 	Conn       *sql.DB

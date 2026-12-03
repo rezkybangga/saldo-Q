@@ -190,3 +190,31 @@ type Letter struct {
 	CreatedAt        string `json:"created_at"`
 	UpdatedAt        string `json:"updated_at"`
 }
+
+type AssetAttachment struct {
+	ID           int64  `json:"id"`
+	AssetID      int64  `json:"asset_id"`
+	DocLabel     string `json:"doc_label"`
+	FilePath     string `json:"file_path"`
+	OriginalName string `json:"original_name"`
+	CreatedAt    string `json:"created_at"`
+}
+
+type CompanyAsset struct {
+	ID                int64             `json:"id"`
+	AssetCode         string            `json:"asset_code"`
+	Name              string            `json:"name"`
+	Category          string            `json:"category"`
+	Specifications    string            `json:"specifications"`
+	Quantity          float64           `json:"quantity"`
+	UnitValue         float64           `json:"unit_value"`
+	TotalValue        float64           `json:"total_value"`
+	PurchaseDate      string            `json:"purchase_date"`
+	ConditionStatus   string            `json:"condition_status"`
+	Location          string            `json:"location"`
+	CompletenessNotes string            `json:"completeness_notes"`
+	ItemPhoto         string            `json:"item_photo"`
+	Attachments       []AssetAttachment `json:"attachments"`
+	CreatedAt         string            `json:"created_at"`
+	UpdatedAt         string            `json:"updated_at"`
+}

@@ -195,8 +195,39 @@ CREATE TABLE IF NOT EXISTS letters (
     FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS company_assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Kendaraan',
+    specifications TEXT NOT NULL DEFAULT '',
+    quantity REAL NOT NULL DEFAULT 1,
+    unit_value REAL NOT NULL DEFAULT 0,
+    total_value REAL NOT NULL DEFAULT 0,
+    purchase_date TEXT NOT NULL DEFAULT '',
+    condition_status TEXT NOT NULL DEFAULT 'Baik',
+    location TEXT NOT NULL DEFAULT '',
+    completeness_notes TEXT NOT NULL DEFAULT '',
+    item_photo TEXT NOT NULL DEFAULT '',
+    created_by INTEGER,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS asset_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id INTEGER NOT NULL,
+    doc_label TEXT NOT NULL DEFAULT 'Surat Kelengkapan',
+    file_path TEXT NOT NULL,
+    original_name TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (asset_id) REFERENCES company_assets(id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_contacts_category ON contacts(category_id);
 CREATE INDEX IF NOT EXISTS idx_tx_date ON accounting_transactions(tx_date);
 CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(doc_type);
 CREATE INDEX IF NOT EXISTS idx_letters_type ON letters(letter_type);
 CREATE INDEX IF NOT EXISTS idx_gallery_date ON gallery_photos(work_date);
+CREATE INDEX IF NOT EXISTS idx_assets_category ON company_assets(category);

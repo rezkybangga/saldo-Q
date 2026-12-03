@@ -13,6 +13,7 @@
   import Documents from './lib/components/Documents.svelte';
   import Gallery from './lib/components/Gallery.svelte';
   import ESurat from './lib/components/ESurat.svelte';
+  import Assets from './lib/components/Assets.svelte';
   import Struktural from './lib/components/Struktural.svelte';
   import UserManagement from './lib/components/UserManagement.svelte';
   import Settings from './lib/components/Settings.svelte';
@@ -142,6 +143,8 @@
         <Gallery />
       {:else if activePage === 'esurat'}
         <ESurat />
+      {:else if activePage === 'assets'}
+        <Assets />
       {:else if activePage === 'structural'}
         <Struktural />
       {:else if activePage === 'users'}
