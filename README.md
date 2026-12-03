@@ -76,18 +76,20 @@ git push -u origin main
 
 ---
 
-## Deploy ke Vercel (Frontend Svelte + Backend Go Serverless + SQL PostgreSQL)
+## Deploy ke Vercel (Frontend Svelte + Backend Go Serverless + SQL TiDB Cloud / PostgreSQL)
 
-Proyek ini sudah dilengkapi [vercel.json](vercel.json) dan entrypoint Go serverless [api/index.go](api/index.go).
-Karena Vercel bersifat serverless (tidak menyimpan file lokal SQLite secara permanen), gunakan database **PostgreSQL gratis** seperti **Neon** (`neon.tech`), **Supabase**, atau **Vercel Postgres**:
+Proyek ini sudah dilengkapi [vercel.json](vercel.json) dan mendukung **TiDB Cloud (MySQL)** maupun **PostgreSQL** (`Neon`, `Supabase`, `Vercel Postgres`):
 
-1. Buat database PostgreSQL gratis (misalnya di [https://neon.tech](https://neon.tech)) dan salin connection string `postgres://...`.
-2. Buka [https://vercel.com/new](https://vercel.com/new) lalu **Import** repository GitHub `saldo-q` Anda.
+1. Buat cluster gratis di [TiDB Cloud](https://tidbcloud.com) *(atau PostgreSQL di [Neon](https://neon.tech))*, lalu salin connection string-nya:
+   - TiDB Cloud: `mysql://USER:PASSWORD@gateway01....tidbcloud.com:4000/test?tls=true`
+   - PostgreSQL: `postgres://user:password@host:5432/dbname?sslmode=require`
+   *(Opsional: file [001_init_mysql.sql](internal/db/migrations/001_init_mysql.sql) juga bisa di-import langsung di TiDB Cloud SQL Editor.)*
+2. Buka [https://vercel.com/new](https://vercel.com/new) lalu **Import** repository GitHub `saldo-Q` Anda.
 3. Di menu **Environment Variables** pada Vercel, tambahkan:
-   - `DATABASE_URL` = `postgres://...` (connection string PostgreSQL Anda)
+   - `DATABASE_URL` = connection string TiDB Cloud (`mysql://...`) atau PostgreSQL (`postgres://...`)
    - `SESSION_SECRET` = string acak panjang (minimal 32 karakter)
    - *(Opsional untuk Login Google Gmail)*:
      - `GOOGLE_CLIENT_ID` = Client ID dari Google Cloud Console
      - `GOOGLE_CLIENT_SECRET` = Client Secret dari Google Cloud Console
      - `GOOGLE_REDIRECT_URL` = `https://NAMA-PROJECT-ANDA.vercel.app/api/auth/google/callback`
-4. Klik **Deploy**. Tabel SQL PostgreSQL akan dibuat otomatis saat request pertama (`001_init_pg.sql`) beserta akun admin default (`admin` / `admin123`).
+4. Klik **Deploy**. Semua tabel SQL dan akun admin default (`admin` / `admin123`) akan dibuat otomatis saat pertama diakses.

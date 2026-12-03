@@ -4,11 +4,13 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
 	_ "modernc.org/sqlite"
@@ -20,29 +22,23 @@ var initSQLite string
 //go:embed migrations/001_init_pg.sql
 var initPG string
 
+//go:embed migrations/001_init_mysql.sql
+var initMySQL string
+
 type Store struct {
 	Conn       *sql.DB
 	IsPostgres bool
+	IsMySQL    bool
 }
 
 func Open(databaseURL, sqlitePath string) (*Store, error) {
-	if strings.TrimSpace(databaseURL) != "" {
-		conn, err := sql.Open("postgres", databaseURL)
-		if err != nil {
-			return nil, fmt.Errorf("open postgres: %w", err)
+	trimmedURL := strings.TrimSpace(databaseURL)
+	if trimmedURL != "" {
+		lower := strings.ToLower(trimmedURL)
+		if strings.HasPrefix(lower, "mysql://") || strings.Contains(trimmedURL, "@tcp(") {
+			return openMySQL(trimmedURL)
 		}
-		conn.SetMaxOpenConns(5)
-		if err := conn.Ping(); err != nil {
-			return nil, fmt.Errorf("ping postgres: %w", err)
-		}
-		if _, err := conn.Exec(initPG); err != nil {
-			return nil, fmt.Errorf("run postgres migration: %w", err)
-		}
-		store := &Store{Conn: conn, IsPostgres: true}
-		if err := seedDefaultAdmin(store); err != nil {
-			return nil, fmt.Errorf("seed default admin: %w", err)
-		}
-		return store, nil
+		return openPostgres(trimmedURL)
 	}
 
 	dir := filepath.Dir(sqlitePath)
@@ -67,12 +63,91 @@ func Open(databaseURL, sqlitePath string) (*Store, error) {
 		return nil, fmt.Errorf("run sqlite migration: %w", err)
 	}
 
-	store := &Store{Conn: conn, IsPostgres: false}
+	store := &Store{Conn: conn}
 	if err := seedDefaultAdmin(store); err != nil {
 		return nil, fmt.Errorf("seed default admin: %w", err)
 	}
 
 	return store, nil
+}
+
+func openPostgres(dsn string) (*Store, error) {
+	conn, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open postgres: %w", err)
+	}
+	conn.SetMaxOpenConns(5)
+	if err := conn.Ping(); err != nil {
+		return nil, fmt.Errorf("ping postgres: %w", err)
+	}
+	if _, err := conn.Exec(initPG); err != nil {
+		return nil, fmt.Errorf("run postgres migration: %w", err)
+	}
+	store := &Store{Conn: conn, IsPostgres: true}
+	if err := seedDefaultAdmin(store); err != nil {
+		return nil, fmt.Errorf("seed default admin: %w", err)
+	}
+	return store, nil
+}
+
+func openMySQL(raw string) (*Store, error) {
+	dsn, err := toMySQLDSN(raw)
+	if err != nil {
+		return nil, fmt.Errorf("invalid mysql/tidb url: %w", err)
+	}
+	conn, err := sql.Open("mysql", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open mysql/tidb: %w", err)
+	}
+	conn.SetMaxOpenConns(5)
+	if err := conn.Ping(); err != nil {
+		return nil, fmt.Errorf("ping mysql/tidb: %w", err)
+	}
+	if _, err := conn.Exec(initMySQL); err != nil {
+		return nil, fmt.Errorf("run mysql/tidb migration: %w", err)
+	}
+	store := &Store{Conn: conn, IsMySQL: true}
+	if err := seedDefaultAdmin(store); err != nil {
+		return nil, fmt.Errorf("seed default admin: %w", err)
+	}
+	return store, nil
+}
+
+func toMySQLDSN(raw string) (string, error) {
+	if strings.Contains(raw, "@tcp(") {
+		if !strings.Contains(raw, "multiStatements=") {
+			sep := "?"
+			if strings.Contains(raw, "?") {
+				sep = "&"
+			}
+			raw += sep + "multiStatements=true"
+		}
+		return raw, nil
+	}
+
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	user := u.User.Username()
+	pass, _ := u.User.Password()
+	host := u.Host
+	if !strings.Contains(host, ":") {
+		host += ":4000"
+	}
+	dbName := strings.TrimPrefix(u.Path, "/")
+	if dbName == "" {
+		dbName = "test"
+	}
+
+	q := u.Query()
+	if q.Get("tls") == "" && (strings.Contains(host, "tidbcloud.com") || q.Get("ssl-mode") != "") {
+		q.Set("tls", "true")
+	}
+	q.Del("ssl-mode")
+	q.Set("multiStatements", "true")
+
+	return fmt.Sprintf("%s:%s@tcp(%s)/%s?%s", user, pass, host, dbName, q.Encode()), nil
 }
 
 // Rebind converts '?' placeholders to '$1, $2, ...' when running against PostgreSQL.

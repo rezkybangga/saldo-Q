@@ -1,0 +1,183 @@
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE,
+    email VARCHAR(191) UNIQUE,
+    password_hash VARCHAR(255),
+    full_name VARCHAR(191) NOT NULL,
+    role VARCHAR(50) NOT NULL DEFAULT 'admin',
+    auth_provider VARCHAR(50) NOT NULL DEFAULT 'local',
+    google_id VARCHAR(191),
+    avatar_url VARCHAR(500),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS company_settings (
+    id INT PRIMARY KEY,
+    company_name VARCHAR(191) NOT NULL DEFAULT 'PT Saldo-Q Nusantara',
+    tagline VARCHAR(255) NOT NULL DEFAULT 'Solusi Bisnis, Akuntansi & Administrasi Terpadu',
+    address VARCHAR(500) NOT NULL DEFAULT 'Jl. Merdeka No. 10, Jakarta Pusat',
+    phone VARCHAR(50) NOT NULL DEFAULT '021-5550199',
+    email VARCHAR(191) NOT NULL DEFAULT 'admin@saldo-q.local',
+    website VARCHAR(191) NOT NULL DEFAULT 'https://saldo-q.local',
+    npwp VARCHAR(100) NOT NULL DEFAULT '',
+    bank_name VARCHAR(100) NOT NULL DEFAULT 'Bank BCA',
+    bank_account VARCHAR(100) NOT NULL DEFAULT '1234567890',
+    bank_holder VARCHAR(191) NOT NULL DEFAULT 'PT Saldo-Q Nusantara',
+    city VARCHAR(100) NOT NULL DEFAULT 'Jakarta',
+    leader_name VARCHAR(191) NOT NULL DEFAULT 'Administrator',
+    leader_title VARCHAR(100) NOT NULL DEFAULT 'Direktur',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO company_settings (id) VALUES (1);
+
+CREATE TABLE IF NOT EXISTS contact_categories (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    color VARCHAR(30) NOT NULL DEFAULT '#3b82f6',
+    is_default INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO contact_categories (name, color, is_default) VALUES
+    ('Pelanggan', '#2563eb', 1),
+    ('Vendor', '#d97706', 1),
+    ('Instansi', '#059669', 1);
+
+CREATE TABLE IF NOT EXISTS contacts (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    category_id BIGINT NOT NULL,
+    name VARCHAR(191) NOT NULL,
+    pic_name VARCHAR(191) NOT NULL DEFAULT '',
+    phone VARCHAR(60) NOT NULL,
+    email VARCHAR(191) NOT NULL DEFAULT '',
+    address VARCHAR(500) NOT NULL,
+    maps_url VARCHAR(500) NOT NULL DEFAULT '',
+    latitude DOUBLE,
+    longitude DOUBLE,
+    notes VARCHAR(1000) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_contacts_category (category_id),
+    FOREIGN KEY (category_id) REFERENCES contact_categories(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS accounts (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(50) NOT NULL UNIQUE,
+    name VARCHAR(191) NOT NULL,
+    type VARCHAR(20) NOT NULL,
+    description VARCHAR(500) NOT NULL DEFAULT '',
+    is_active INT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO accounts (code, name, type, description) VALUES
+    ('1101', 'Kas Utama', 'ASSET', 'Kas tunai operasional harian'),
+    ('1102', 'Bank Operasional', 'ASSET', 'Rekening bank perusahaan'),
+    ('1103', 'Piutang Usaha', 'ASSET', 'Tagihan invoice pelanggan belum lunas'),
+    ('2101', 'Hutang Usaha', 'LIABILITY', 'Kewajiban kepada vendor atau supplier'),
+    ('3101', 'Modal Usaha', 'EQUITY', 'Modal awal dan setoran pemilik'),
+    ('4101', 'Pendapatan Penjualan & Jasa', 'REVENUE', 'Pendapatan utama dari penjualan dan jasa'),
+    ('4102', 'Pendapatan Lain-lain', 'REVENUE', 'Pendapatan di luar usaha utama'),
+    ('5101', 'Beban Operasional', 'EXPENSE', 'Biaya listrik, internet, ATK, dan operasional'),
+    ('5102', 'Beban Pembelian & Vendor', 'EXPENSE', 'Pembelian material, barang dagang, dan jasa vendor'),
+    ('5103', 'Beban Gaji & Transportasi', 'EXPENSE', 'Biaya tenaga kerja, pengiriman, dan perjalanan');
+
+CREATE TABLE IF NOT EXISTS accounting_transactions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tx_number VARCHAR(100) NOT NULL UNIQUE,
+    tx_date VARCHAR(20) NOT NULL,
+    tx_type VARCHAR(20) NOT NULL,
+    debit_account_id BIGINT NOT NULL,
+    credit_account_id BIGINT NOT NULL,
+    contact_id BIGINT,
+    amount DOUBLE NOT NULL,
+    description VARCHAR(1000) NOT NULL,
+    reference VARCHAR(191) NOT NULL DEFAULT '',
+    created_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_tx_date (tx_date),
+    FOREIGN KEY (debit_account_id) REFERENCES accounts(id) ON DELETE RESTRICT,
+    FOREIGN KEY (credit_account_id) REFERENCES accounts(id) ON DELETE RESTRICT,
+    FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    doc_type VARCHAR(20) NOT NULL,
+    doc_number VARCHAR(100) NOT NULL UNIQUE,
+    doc_date VARCHAR(20) NOT NULL,
+    due_date VARCHAR(20) NOT NULL DEFAULT '',
+    contact_id BIGINT,
+    recipient_name VARCHAR(191) NOT NULL,
+    recipient_address VARCHAR(500) NOT NULL DEFAULT '',
+    recipient_phone VARCHAR(60) NOT NULL DEFAULT '',
+    status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+    subtotal DOUBLE NOT NULL DEFAULT 0,
+    discount DOUBLE NOT NULL DEFAULT 0,
+    tax_percent DOUBLE NOT NULL DEFAULT 0,
+    tax_amount DOUBLE NOT NULL DEFAULT 0,
+    total DOUBLE NOT NULL DEFAULT 0,
+    payment_method VARCHAR(60) NOT NULL DEFAULT 'Transfer Bank',
+    purpose VARCHAR(1000) NOT NULL DEFAULT '',
+    notes VARCHAR(1000) NOT NULL DEFAULT '',
+    signed_by VARCHAR(191) NOT NULL DEFAULT '',
+    accounting_tx_id BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_documents_type (doc_type),
+    FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
+    FOREIGN KEY (accounting_tx_id) REFERENCES accounting_transactions(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS document_items (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    document_id BIGINT NOT NULL,
+    item_name VARCHAR(255) NOT NULL,
+    qty DOUBLE NOT NULL DEFAULT 1,
+    unit VARCHAR(40) NOT NULL DEFAULT 'pcs',
+    unit_price DOUBLE NOT NULL DEFAULT 0,
+    total_price DOUBLE NOT NULL DEFAULT 0,
+    description VARCHAR(500) NOT NULL DEFAULT '',
+    FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS gallery_photos (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    description MEDIUMTEXT NOT NULL,
+    work_date VARCHAR(20) NOT NULL,
+    location VARCHAR(255) NOT NULL DEFAULT '',
+    contact_id BIGINT,
+    file_path MEDIUMTEXT NOT NULL,
+    original_name VARCHAR(255) NOT NULL DEFAULT '',
+    uploaded_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_gallery_date (work_date),
+    FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
+    FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS letters (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    letter_type VARCHAR(30) NOT NULL,
+    letter_number VARCHAR(100) NOT NULL UNIQUE,
+    letter_date VARCHAR(20) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    contact_id BIGINT,
+    recipient_name VARCHAR(191) NOT NULL,
+    recipient_title VARCHAR(191) NOT NULL DEFAULT '',
+    recipient_address VARCHAR(500) NOT NULL DEFAULT '',
+    recipient_phone VARCHAR(60) NOT NULL DEFAULT '',
+    sender_name VARCHAR(191) NOT NULL DEFAULT '',
+    sender_title VARCHAR(191) NOT NULL DEFAULT '',
+    attachment VARCHAR(100) NOT NULL DEFAULT '-',
+    status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+    payload_json MEDIUMTEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_letters_type (letter_type),
+    FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL
+);
