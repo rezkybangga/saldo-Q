@@ -214,6 +214,8 @@ type CompanyAsset struct {
 	Location          string            `json:"location"`
 	CompletenessNotes string            `json:"completeness_notes"`
 	ItemPhoto         string            `json:"item_photo"`
+	PlateNumber       string            `json:"plate_number"`
+	PlatePhoto        string            `json:"plate_photo"`
 	Attachments       []AssetAttachment `json:"attachments"`
 	CreatedAt         string            `json:"created_at"`
 	UpdatedAt         string            `json:"updated_at"`

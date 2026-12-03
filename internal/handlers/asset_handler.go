@@ -22,7 +22,8 @@ func (a *App) ListAssets(w http.ResponseWriter, r *http.Request) {
 
 	query := `
 		SELECT id, asset_code, name, category, specifications, quantity, unit_value, total_value,
-		       purchase_date, condition_status, location, completeness_notes, item_photo, created_at, updated_at
+		       purchase_date, condition_status, location, completeness_notes, item_photo,
+		       COALESCE(plate_number, ''), COALESCE(plate_photo, ''), created_at, updated_at
 		FROM company_assets
 		WHERE 1=1
 	`
@@ -32,9 +33,9 @@ func (a *App) ListAssets(w http.ResponseWriter, r *http.Request) {
 		args = append(args, category)
 	}
 	if q != "" {
-		query += ` AND (asset_code LIKE ? OR name LIKE ? OR specifications LIKE ? OR location LIKE ? OR completeness_notes LIKE ?)`
+		query += ` AND (asset_code LIKE ? OR name LIKE ? OR specifications LIKE ? OR location LIKE ? OR completeness_notes LIKE ? OR COALESCE(plate_number, '') LIKE ?)`
 		like := "%" + q + "%"
-		args = append(args, like, like, like, like, like)
+		args = append(args, like, like, like, like, like, like)
 	}
 	query += ` ORDER BY id DESC`
 
@@ -52,7 +53,7 @@ func (a *App) ListAssets(w http.ResponseWriter, r *http.Request) {
 			&it.ID, &it.AssetCode, &it.Name, &it.Category, &it.Specifications,
 			&it.Quantity, &it.UnitValue, &it.TotalValue, &it.PurchaseDate,
 			&it.ConditionStatus, &it.Location, &it.CompletenessNotes, &it.ItemPhoto,
-			&it.CreatedAt, &it.UpdatedAt,
+			&it.PlateNumber, &it.PlatePhoto, &it.CreatedAt, &it.UpdatedAt,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal membaca data aset perusahaan")
 			return
@@ -74,13 +75,14 @@ func (a *App) GetAsset(w http.ResponseWriter, r *http.Request) {
 	var it models.CompanyAsset
 	err = a.DB.QueryRow(a.q(`
 		SELECT id, asset_code, name, category, specifications, quantity, unit_value, total_value,
-		       purchase_date, condition_status, location, completeness_notes, item_photo, created_at, updated_at
+		       purchase_date, condition_status, location, completeness_notes, item_photo,
+		       COALESCE(plate_number, ''), COALESCE(plate_photo, ''), created_at, updated_at
 		FROM company_assets WHERE id = ?
 	`), id).Scan(
 		&it.ID, &it.AssetCode, &it.Name, &it.Category, &it.Specifications,
 		&it.Quantity, &it.UnitValue, &it.TotalValue, &it.PurchaseDate,
 		&it.ConditionStatus, &it.Location, &it.CompletenessNotes, &it.ItemPhoto,
-		&it.CreatedAt, &it.UpdatedAt,
+		&it.PlateNumber, &it.PlatePhoto, &it.CreatedAt, &it.UpdatedAt,
 	)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "Data aset tidak ditemukan")
@@ -104,6 +106,7 @@ func (a *App) CreateAsset(w http.ResponseWriter, r *http.Request) {
 	location := strings.TrimSpace(r.FormValue("location"))
 	completenessNotes := strings.TrimSpace(r.FormValue("completeness_notes"))
 	assetCode := strings.TrimSpace(r.FormValue("asset_code"))
+	plateNumber := strings.ToUpper(strings.TrimSpace(r.FormValue("plate_number")))
 
 	qty, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("quantity")), 64)
 	if qty <= 0 {
@@ -140,6 +143,17 @@ func (a *App) CreateAsset(w http.ResponseWriter, r *http.Request) {
 		itemPhotoPath = saved
 	}
 
+	var platePhotoPath string
+	if file, header, err := r.FormFile("plate_photo"); err == nil {
+		defer file.Close()
+		saved, err := a.saveAssetImage(file, header)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		platePhotoPath = saved
+	}
+
 	var userID any
 	if claims, ok := auth.UserFromContext(r.Context()); ok {
 		userID = claims.UserID
@@ -148,41 +162,17 @@ func (a *App) CreateAsset(w http.ResponseWriter, r *http.Request) {
 	assetID, err := a.Store.InsertAndGetID(a.DB, `
 		INSERT INTO company_assets (
 			asset_code, name, category, specifications, quantity, unit_value, total_value,
-			purchase_date, condition_status, location, completeness_notes, item_photo, created_by
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			purchase_date, condition_status, location, completeness_notes, item_photo, plate_number, plate_photo, created_by
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		assetCode, name, category, specifications, qty, unitVal, totalVal,
-		purchaseDate, conditionStatus, location, completenessNotes, itemPhotoPath, userID,
+		purchaseDate, conditionStatus, location, completenessNotes, itemPhotoPath, plateNumber, platePhotoPath, userID,
 	)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Gagal menyimpan aset perusahaan (kode aset mungkin sudah ada)")
 		return
 	}
 
-	// Save optional multiple completeness / surat attachments
-	if r.MultipartForm != nil {
-		files := r.MultipartForm.File["attachments"]
-		labels := r.MultipartForm.Value["attachment_labels"]
-		for i, fh := range files {
-			f, err := fh.Open()
-			if err != nil {
-				continue
-			}
-			savedPath, saveErr := a.saveAssetImage(f, fh)
-			f.Close()
-			if saveErr != nil {
-				continue
-			}
-			label := "Surat Kelengkapan"
-			if i < len(labels) && strings.TrimSpace(labels[i]) != "" {
-				label = strings.TrimSpace(labels[i])
-			}
-			_, _ = a.Store.InsertAndGetID(a.DB, `
-				INSERT INTO asset_attachments (asset_id, doc_label, file_path, original_name)
-				VALUES (?, ?, ?, ?)`,
-				assetID, label, savedPath, fh.Filename,
-			)
-		}
-	}
+	a.saveQueuedAttachments(r, assetID)
 
 	writeJSON(w, http.StatusCreated, "Aset '"+name+"' ("+assetCode+") berhasil disimpan!", map[string]any{
 		"id":         assetID,
@@ -209,6 +199,7 @@ func (a *App) UpdateAsset(w http.ResponseWriter, r *http.Request) {
 	conditionStatus := strings.TrimSpace(r.FormValue("condition_status"))
 	location := strings.TrimSpace(r.FormValue("location"))
 	completenessNotes := strings.TrimSpace(r.FormValue("completeness_notes"))
+	plateNumber := strings.ToUpper(strings.TrimSpace(r.FormValue("plate_number")))
 
 	qty, _ := strconv.ParseFloat(strings.TrimSpace(r.FormValue("quantity")), 64)
 	if qty <= 0 {
@@ -225,8 +216,8 @@ func (a *App) UpdateAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var existingPhoto string
-	if err := a.DB.QueryRow(a.q(`SELECT item_photo FROM company_assets WHERE id = ?`), id).Scan(&existingPhoto); err != nil {
+	var existingPhoto, existingPlatePhoto string
+	if err := a.DB.QueryRow(a.q(`SELECT item_photo, COALESCE(plate_photo, '') FROM company_assets WHERE id = ?`), id).Scan(&existingPhoto, &existingPlatePhoto); err != nil {
 		writeError(w, http.StatusNotFound, "Data aset tidak ditemukan")
 		return
 	}
@@ -242,44 +233,32 @@ func (a *App) UpdateAsset(w http.ResponseWriter, r *http.Request) {
 		itemPhotoPath = saved
 	}
 
+	platePhotoPath := existingPlatePhoto
+	if file, header, err := r.FormFile("plate_photo"); err == nil {
+		defer file.Close()
+		saved, err := a.saveAssetImage(file, header)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		platePhotoPath = saved
+	}
+
 	_, err = a.DB.Exec(a.q(`
 		UPDATE company_assets SET
 			name = ?, category = ?, specifications = ?, quantity = ?, unit_value = ?, total_value = ?,
-			purchase_date = ?, condition_status = ?, location = ?, completeness_notes = ?, item_photo = ?,
-			updated_at = CURRENT_TIMESTAMP
+			purchase_date = ?, condition_status = ?, location = ?, completeness_notes = ?,
+			item_photo = ?, plate_number = ?, plate_photo = ?, updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?`),
 		name, category, specifications, qty, unitVal, totalVal,
-		purchaseDate, conditionStatus, location, completenessNotes, itemPhotoPath, id,
+		purchaseDate, conditionStatus, location, completenessNotes, itemPhotoPath, plateNumber, platePhotoPath, id,
 	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal memperbarui data aset")
 		return
 	}
 
-	if r.MultipartForm != nil {
-		files := r.MultipartForm.File["attachments"]
-		labels := r.MultipartForm.Value["attachment_labels"]
-		for i, fh := range files {
-			f, err := fh.Open()
-			if err != nil {
-				continue
-			}
-			savedPath, saveErr := a.saveAssetImage(f, fh)
-			f.Close()
-			if saveErr != nil {
-				continue
-			}
-			label := "Surat Kelengkapan"
-			if i < len(labels) && strings.TrimSpace(labels[i]) != "" {
-				label = strings.TrimSpace(labels[i])
-			}
-			_, _ = a.Store.InsertAndGetID(a.DB, `
-				INSERT INTO asset_attachments (asset_id, doc_label, file_path, original_name)
-				VALUES (?, ?, ?, ?)`,
-				id, label, savedPath, fh.Filename,
-			)
-		}
-	}
+	a.saveQueuedAttachments(r, id)
 
 	writeJSON(w, http.StatusOK, "Data aset '"+name+"' berhasil diperbarui!", nil)
 }
@@ -359,8 +338,8 @@ func (a *App) DeleteAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var itemPhoto string
-	if err := a.DB.QueryRow(a.q(`SELECT item_photo FROM company_assets WHERE id = ?`), id).Scan(&itemPhoto); err != nil {
+	var itemPhoto, platePhoto string
+	if err := a.DB.QueryRow(a.q(`SELECT item_photo, COALESCE(plate_photo, '') FROM company_assets WHERE id = ?`), id).Scan(&itemPhoto, &platePhoto); err != nil {
 		writeError(w, http.StatusNotFound, "Aset tidak ditemukan")
 		return
 	}
@@ -372,11 +351,40 @@ func (a *App) DeleteAsset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.removeLocalAssetFile(itemPhoto)
+	a.removeLocalAssetFile(platePhoto)
 	for _, att := range atts {
 		a.removeLocalAssetFile(att.FilePath)
 	}
 
 	writeJSON(w, http.StatusOK, "Data aset perusahaan berhasil dihapus", nil)
+}
+
+func (a *App) saveQueuedAttachments(r *http.Request, assetID int64) {
+	if r.MultipartForm == nil {
+		return
+	}
+	files := r.MultipartForm.File["attachments"]
+	labels := r.MultipartForm.Value["attachment_labels"]
+	for i, fh := range files {
+		f, err := fh.Open()
+		if err != nil {
+			continue
+		}
+		savedPath, saveErr := a.saveAssetImage(f, fh)
+		f.Close()
+		if saveErr != nil {
+			continue
+		}
+		label := "Surat Kelengkapan"
+		if i < len(labels) && strings.TrimSpace(labels[i]) != "" {
+			label = strings.TrimSpace(labels[i])
+		}
+		_, _ = a.Store.InsertAndGetID(a.DB, `
+			INSERT INTO asset_attachments (asset_id, doc_label, file_path, original_name)
+			VALUES (?, ?, ?, ?)`,
+			assetID, label, savedPath, fh.Filename,
+		)
+	}
 }
 
 func (a *App) loadAssetAttachments(assetID int64) []models.AssetAttachment {

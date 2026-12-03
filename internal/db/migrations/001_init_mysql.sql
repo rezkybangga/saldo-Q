@@ -212,6 +212,8 @@ CREATE TABLE IF NOT EXISTS company_assets (
     location VARCHAR(255) NOT NULL DEFAULT '',
     completeness_notes MEDIUMTEXT NOT NULL,
     item_photo MEDIUMTEXT NOT NULL,
+    plate_number VARCHAR(60) NOT NULL DEFAULT '',
+    plate_photo MEDIUMTEXT,
     created_by BIGINT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -209,6 +209,8 @@ CREATE TABLE IF NOT EXISTS company_assets (
     location TEXT NOT NULL DEFAULT '',
     completeness_notes TEXT NOT NULL DEFAULT '',
     item_photo TEXT NOT NULL DEFAULT '',
+    plate_number TEXT NOT NULL DEFAULT '',
+    plate_photo TEXT NOT NULL DEFAULT '',
     created_by INTEGER,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

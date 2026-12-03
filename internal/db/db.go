@@ -138,6 +138,16 @@ func ensureMigrations(s *Store) error {
 	if err := ensureColumn(s, "documents", "signed_title", "VARCHAR(191) NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
+	if err := ensureColumn(s, "company_assets", "plate_number", "VARCHAR(60) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	platePhotoDef := "TEXT NOT NULL DEFAULT ''"
+	if s.IsMySQL {
+		platePhotoDef = "MEDIUMTEXT"
+	}
+	if err := ensureColumn(s, "company_assets", "plate_photo", platePhotoDef); err != nil {
+		return err
+	}
 	// Normalize legacy 'admin' role to 'administrator'
 	_, _ = s.Conn.Exec(`UPDATE users SET role = 'administrator' WHERE role = 'admin'`)
 	return nil

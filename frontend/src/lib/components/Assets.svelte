@@ -16,6 +16,7 @@
   const DOC_LABELS = [
     'STNK',
     'BPKB',
+    'Foto NOPOL / Plat Nomor',
     'Faktur / Nota Pembelian',
     'Pajak / KIR',
     'Sertifikat / Akta',
@@ -41,6 +42,8 @@
   let editingId = null;
   let itemPhotoInput;
   let itemPhotoPreview = '';
+  let platePhotoInput;
+  let platePhotoPreview = '';
   let attachmentQueue = []; // [{ label: 'STNK', file: File, preview: string }]
 
   let form = createEmptyForm();
@@ -57,6 +60,7 @@
       condition_status: 'Baik',
       location: '',
       completeness_notes: '',
+      plate_number: '',
     };
   }
 
@@ -97,8 +101,10 @@
     editingId = null;
     form = createEmptyForm();
     itemPhotoPreview = '';
+    platePhotoPreview = '';
     attachmentQueue = [];
     if (itemPhotoInput) itemPhotoInput.value = '';
+    if (platePhotoInput) platePhotoInput.value = '';
     showModal = true;
   }
 
@@ -115,10 +121,13 @@
       condition_status: asset.condition_status || 'Baik',
       location: asset.location || '',
       completeness_notes: asset.completeness_notes || '',
+      plate_number: asset.plate_number || '',
     };
     itemPhotoPreview = asset.item_photo || '';
+    platePhotoPreview = asset.plate_photo || '';
     attachmentQueue = [];
     if (itemPhotoInput) itemPhotoInput.value = '';
+    if (platePhotoInput) platePhotoInput.value = '';
     showModal = true;
   }
 
@@ -126,6 +135,12 @@
     const file = e.target.files?.[0];
     if (!file) return;
     itemPhotoPreview = URL.createObjectURL(file);
+  }
+
+  function handlePlatePhotoChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    platePhotoPreview = URL.createObjectURL(file);
   }
 
   function addQueueRow() {
@@ -167,10 +182,16 @@
     fd.append('condition_status', form.condition_status || 'Baik');
     fd.append('location', form.location || '');
     fd.append('completeness_notes', form.completeness_notes || '');
+    fd.append('plate_number', form.plate_number || '');
 
     const itemFile = itemPhotoInput?.files?.[0];
     if (itemFile) {
       fd.append('item_photo', itemFile);
+    }
+
+    const plateFile = platePhotoInput?.files?.[0];
+    if (plateFile) {
+      fd.append('plate_photo', plateFile);
     }
 
     for (const q of attachmentQueue) {
@@ -323,7 +344,22 @@
         <div><span>Kategori</span><strong>{selectedAsset.category}</strong></div>
         <div><span>Lokasi</span><strong>{selectedAsset.location || '-'}</strong></div>
         <div><span>Kondisi</span><strong>{selectedAsset.condition_status}</strong></div>
+        {#if selectedAsset.plate_number || selectedAsset.category === 'Kendaraan'}
+          <div><span>NOPOL / Plat Nomor</span><strong>{selectedAsset.plate_number || '-'}</strong></div>
+        {/if}
       </div>
+
+      {#if selectedAsset.plate_photo}
+        <div class="detail-box" style="margin-bottom:10px;">
+          <div class="db-label">Foto NOPOL / Plat Nomor ({selectedAsset.plate_number || 'Kendaraan'})</div>
+          <img
+            src={selectedAsset.plate_photo}
+            alt="Foto NOPOL {selectedAsset.plate_number}"
+            style="width:100%; max-height:170px; object-fit:cover; border-radius:8px; cursor:zoom-in; margin-top:4px;"
+            on:click={() => (zoomImage = { src: selectedAsset.plate_photo, title: `Foto NOPOL — ${selectedAsset.plate_number || selectedAsset.name}` })}
+          />
+        </div>
+      {/if}
 
       <div class="detail-box">
         <div class="db-label">Spesifikasi Lengkap</div>
@@ -532,8 +568,12 @@
                 </td>
                 <td>
                   <div style="font-weight:800; color:#0f172a;">{asset.name}</div>
-                  <div style="font-size:0.76rem; color:#64748b;">
-                    {asset.asset_code} &bull; <span class="badge badge-info">{asset.category}</span>
+                  <div style="font-size:0.76rem; color:#64748b; display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:2px;">
+                    <span>{asset.asset_code}</span>
+                    <span class="badge badge-info">{asset.category}</span>
+                    {#if asset.plate_number}
+                      <span class="plate-pill">{asset.plate_number}</span>
+                    {/if}
                   </div>
                 </td>
                 <td>
@@ -634,13 +674,40 @@
         <div class="grid-2">
           <div class="form-group">
             <label class="form-label">Spesifikasi Lengkap</label>
-            <textarea class="textarea" rows="3" placeholder="Merk, tipe, tahun, no. polisi/rangka/mesin, serial number, RAM/CPU, dll." bind:value={form.specifications}></textarea>
+            <textarea class="textarea" rows="3" placeholder="Merk, tipe, tahun, no. rangka/mesin, serial number, RAM/CPU, dll." bind:value={form.specifications}></textarea>
           </div>
           <div class="form-group">
             <label class="form-label">Keterangan Kelengkapan</label>
             <textarea class="textarea" rows="3" placeholder="Contoh: STNK aktif s/d 2028, BPKB di brankas, kunci cadangan, faktur asli..." bind:value={form.completeness_notes}></textarea>
           </div>
         </div>
+
+        {#if form.category === 'Kendaraan'}
+          <div class="nopol-panel">
+            <div style="font-weight:800; font-size:0.86rem; color:#0369a1; margin-bottom:10px;">
+              Identitas NOPOL / Plat Nomor Kendaraan
+            </div>
+            <div class="grid-2">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">NOPOL / Plat Nomor</label>
+                <input
+                  class="input"
+                  type="text"
+                  placeholder="Contoh: B 1234 XYZ"
+                  style="text-transform:uppercase; font-weight:700;"
+                  bind:value={form.plate_number}
+                />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Upload Foto NOPOL / Plat Nomor</label>
+                <input class="input" type="file" accept="image/*" bind:this={platePhotoInput} on:change={handlePlatePhotoChange} />
+              </div>
+            </div>
+            {#if platePhotoPreview}
+              <img src={platePhotoPreview} alt="Preview NOPOL" style="width:100%; max-height:140px; object-fit:cover; border-radius:10px; margin-top:10px; border:1px solid #bae6fd;" />
+            {/if}
+          </div>
+        {/if}
 
         <div class="grid-2">
           <div class="upload-panel">
@@ -896,5 +963,25 @@
     border: 1px solid #a7f3d0;
     color: #065f46;
     font-size: 0.9rem;
+  }
+
+  .plate-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+  }
+
+  .nopol-panel {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 14px;
   }
 </style>
