@@ -223,7 +223,8 @@ func (a *App) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   600,
 	})
 
-	authURL := auth.BuildGoogleAuthURL(a.Cfg.GoogleClientID, a.Cfg.GoogleRedirectURL, state)
+	redirectURI := a.googleRedirectURL(r)
+	authURL := auth.BuildGoogleAuthURL(a.Cfg.GoogleClientID, redirectURI, state)
 	http.Redirect(w, r, authURL, http.StatusTemporaryRedirect)
 }
 
@@ -255,7 +256,7 @@ func (a *App) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	info, err := auth.ExchangeGoogleCode(a.Cfg.GoogleClientID, a.Cfg.GoogleClientSecret, a.Cfg.GoogleRedirectURL, code)
+	info, err := auth.ExchangeGoogleCode(a.Cfg.GoogleClientID, a.Cfg.GoogleClientSecret, a.googleRedirectURL(r), code)
 	if err != nil {
 		http.Redirect(w, r, redirectBase+"?auth_error="+url.QueryEscape("Gagal verifikasi akun Google: "+err.Error()), http.StatusTemporaryRedirect)
 		return
@@ -318,6 +319,23 @@ func (a *App) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 
 	auth.SetSessionCookie(w, token)
 	http.Redirect(w, r, redirectBase+"?auth=google_success", http.StatusTemporaryRedirect)
+}
+
+func (a *App) googleRedirectURL(r *http.Request) string {
+	if a.Cfg.GoogleRedirectURL != "" {
+		return a.Cfg.GoogleRedirectURL
+	}
+	scheme := "https"
+	if proto := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); proto != "" {
+		scheme = proto
+	} else if r.TLS == nil && strings.HasPrefix(r.Host, "localhost") {
+		scheme = "http"
+	}
+	host := strings.TrimSpace(r.Header.Get("X-Forwarded-Host"))
+	if host == "" {
+		host = r.Host
+	}
+	return scheme + "://" + host + "/api/auth/google/callback"
 }
 
 func (a *App) frontendTarget() string {

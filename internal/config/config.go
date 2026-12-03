@@ -35,6 +35,11 @@ func Load() Config {
 		}
 	}
 
+	defaultRedirect := "http://localhost:8080/api/auth/google/callback"
+	if isVercel {
+		defaultRedirect = ""
+	}
+
 	return Config{
 		Port:               getEnv("PORT", "8080"),
 		AppURL:             getEnv("APP_URL", "http://localhost:8080"),
@@ -45,7 +50,7 @@ func Load() Config {
 		SessionSecret:      getEnv("SESSION_SECRET", "saldoq-dev-secret-change-in-production"),
 		GoogleClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
-		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/auth/google/callback"),
+		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", defaultRedirect),
 		IsVercel:           isVercel,
 	}
 }
