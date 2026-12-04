@@ -14,16 +14,20 @@ type User struct {
 }
 
 type StructuralMember struct {
-	ID            int64  `json:"id"`
-	FullName      string `json:"full_name"`
-	PositionType  string `json:"position_type"`
-	PositionTitle string `json:"position_title"`
-	NIP           string `json:"nip"`
-	Phone         string `json:"phone"`
-	Email         string `json:"email"`
-	IsActive      bool   `json:"is_active"`
-	CreatedAt     string `json:"created_at"`
-	UpdatedAt     string `json:"updated_at"`
+	ID                  int64  `json:"id"`
+	FullName            string `json:"full_name"`
+	PositionType        string `json:"position_type"`
+	PositionTitle       string `json:"position_title"`
+	NIP                 string `json:"nip"`
+	Phone               string `json:"phone"`
+	Email               string `json:"email"`
+	IsActive            bool   `json:"is_active"`
+	DutyStatus          string `json:"duty_status"`
+	CurrentVehicleID    *int64 `json:"current_vehicle_id"`
+	CurrentVehiclePlate string `json:"current_vehicle_plate"`
+	CurrentDestination  string `json:"current_destination"`
+	CreatedAt           string `json:"created_at"`
+	UpdatedAt           string `json:"updated_at"`
 }
 
 type CompanySettings struct {
@@ -123,6 +127,7 @@ type Monthly struct {
 type DocumentItem struct {
 	ID          int64   `json:"id"`
 	DocumentID  int64   `json:"document_id"`
+	StockItemID *int64  `json:"stock_item_id"`
 	ItemName    string  `json:"item_name"`
 	Qty         float64 `json:"qty"`
 	Unit        string  `json:"unit"`
@@ -214,9 +219,75 @@ type CompanyAsset struct {
 	Location          string            `json:"location"`
 	CompletenessNotes string            `json:"completeness_notes"`
 	ItemPhoto         string            `json:"item_photo"`
-	PlateNumber       string            `json:"plate_number"`
-	PlatePhoto        string            `json:"plate_photo"`
-	Attachments       []AssetAttachment `json:"attachments"`
-	CreatedAt         string            `json:"created_at"`
-	UpdatedAt         string            `json:"updated_at"`
+	PlateNumber        string            `json:"plate_number"`
+	PlatePhoto         string            `json:"plate_photo"`
+	DispatchStatus     string            `json:"dispatch_status"`
+	CurrentDriverID    *int64            `json:"current_driver_id"`
+	CurrentDriverName  string            `json:"current_driver_name"`
+	CurrentDestination string            `json:"current_destination"`
+	CurrentCargo       string            `json:"current_cargo"`
+	LastDispatchAt     string            `json:"last_dispatch_at"`
+	Attachments        []AssetAttachment `json:"attachments"`
+	CreatedAt          string            `json:"created_at"`
+	UpdatedAt          string            `json:"updated_at"`
+}
+
+type StockUnit struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Symbol    string `json:"symbol"`
+	IsDefault bool   `json:"is_default"`
+	CreatedAt string `json:"created_at"`
+}
+
+type StockItem struct {
+	ID           int64   `json:"id"`
+	ItemCode     string  `json:"item_code"`
+	Name         string  `json:"name"`
+	Category     string  `json:"category"`
+	UnitName     string  `json:"unit_name"`
+	CurrentStock float64 `json:"current_stock"`
+	DefaultPrice float64 `json:"default_price"`
+	Notes        string  `json:"notes"`
+	CreatedAt    string  `json:"created_at"`
+	UpdatedAt    string  `json:"updated_at"`
+}
+
+type StockMovement struct {
+	ID                int64   `json:"id"`
+	MovementNumber    string  `json:"movement_number"`
+	StockItemID       int64   `json:"stock_item_id"`
+	StockItemName     string  `json:"stock_item_name"`
+	MovementType      string  `json:"movement_type"`
+	MovementDate      string  `json:"movement_date"`
+	Quantity          float64 `json:"quantity"`
+	UnitName          string  `json:"unit_name"`
+	SourceType        string  `json:"source_type"`
+	WeighbridgeFactory string `json:"weighbridge_factory"`
+	WeighTicketNumber string  `json:"weigh_ticket_number"`
+	GrossWeight       float64 `json:"gross_weight"`
+	TareWeight        float64 `json:"tare_weight"`
+	NetWeight         float64 `json:"net_weight"`
+	WeighPhoto        string  `json:"weigh_photo"`
+	DocumentID        *int64  `json:"document_id"`
+	Reference         string  `json:"reference"`
+	Notes             string  `json:"notes"`
+	CreatedAt         string  `json:"created_at"`
+}
+
+type DispatchLog struct {
+	ID          int64  `json:"id"`
+	AssetID     int64  `json:"asset_id"`
+	VehicleName string `json:"vehicle_name"`
+	PlateNumber string `json:"plate_number"`
+	DriverID    *int64 `json:"driver_id"`
+	DriverName  string `json:"driver_name"`
+	Destination string `json:"destination"`
+	CargoInfo   string `json:"cargo_info"`
+	Reference   string `json:"reference"`
+	Status      string `json:"status"`
+	DepartedAt  string `json:"departed_at"`
+	ReturnedAt  string `json:"returned_at"`
+	Notes       string `json:"notes"`
+	CreatedAt   string `json:"created_at"`
 }

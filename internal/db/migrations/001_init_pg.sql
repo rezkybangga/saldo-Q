@@ -214,9 +214,79 @@ CREATE TABLE IF NOT EXISTS asset_attachments (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS stock_units (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    symbol TEXT NOT NULL DEFAULT '',
+    is_default INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO stock_units (name, symbol, is_default) VALUES
+    ('Ton', 'Ton', 1),
+    ('Kubik (m3)', 'm3', 1),
+    ('Kilogram', 'Kg', 1),
+    ('Rit', 'Rit', 1),
+    ('Karung', 'Karung', 1)
+ON CONFLICT (name) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS stock_items (
+    id BIGSERIAL PRIMARY KEY,
+    item_code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Hasil Stone Crusher',
+    unit_name TEXT NOT NULL DEFAULT 'Ton',
+    current_stock DOUBLE PRECISION NOT NULL DEFAULT 0,
+    default_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id BIGSERIAL PRIMARY KEY,
+    movement_number TEXT NOT NULL UNIQUE,
+    stock_item_id BIGINT NOT NULL REFERENCES stock_items(id) ON DELETE CASCADE,
+    movement_type TEXT NOT NULL CHECK (movement_type IN ('IN', 'OUT')),
+    movement_date TEXT NOT NULL,
+    quantity DOUBLE PRECISION NOT NULL,
+    unit_name TEXT NOT NULL DEFAULT 'Ton',
+    source_type TEXT NOT NULL DEFAULT 'CRUSHER',
+    weighbridge_factory TEXT NOT NULL DEFAULT '',
+    weigh_ticket_number TEXT NOT NULL DEFAULT '',
+    gross_weight DOUBLE PRECISION NOT NULL DEFAULT 0,
+    tare_weight DOUBLE PRECISION NOT NULL DEFAULT 0,
+    net_weight DOUBLE PRECISION NOT NULL DEFAULT 0,
+    weigh_photo TEXT NOT NULL DEFAULT '',
+    document_id BIGINT REFERENCES documents(id) ON DELETE SET NULL,
+    reference TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS dispatch_logs (
+    id BIGSERIAL PRIMARY KEY,
+    asset_id BIGINT NOT NULL REFERENCES company_assets(id) ON DELETE CASCADE,
+    vehicle_name TEXT NOT NULL,
+    plate_number TEXT NOT NULL DEFAULT '',
+    driver_id BIGINT REFERENCES structural_members(id) ON DELETE SET NULL,
+    driver_name TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    cargo_info TEXT NOT NULL DEFAULT '',
+    reference TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'DELIVERING' CHECK (status IN ('DELIVERING', 'COMPLETED')),
+    departed_at TEXT NOT NULL,
+    returned_at TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_contacts_category ON contacts(category_id);
 CREATE INDEX IF NOT EXISTS idx_tx_date ON accounting_transactions(tx_date);
 CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(doc_type);
 CREATE INDEX IF NOT EXISTS idx_letters_type ON letters(letter_type);
 CREATE INDEX IF NOT EXISTS idx_gallery_date ON gallery_photos(work_date);
 CREATE INDEX IF NOT EXISTS idx_assets_category ON company_assets(category);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(stock_item_id);
+CREATE INDEX IF NOT EXISTS idx_dispatch_logs_status ON dispatch_logs(status);

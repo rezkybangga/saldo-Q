@@ -230,3 +230,77 @@ CREATE TABLE IF NOT EXISTS asset_attachments (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (asset_id) REFERENCES company_assets(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS stock_units (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    symbol VARCHAR(40) NOT NULL DEFAULT '',
+    is_default INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO stock_units (name, symbol, is_default) VALUES
+    ('Ton', 'Ton', 1),
+    ('Kubik (m3)', 'm3', 1),
+    ('Kilogram', 'Kg', 1),
+    ('Rit', 'Rit', 1),
+    ('Karung', 'Karung', 1);
+
+CREATE TABLE IF NOT EXISTS stock_items (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    item_code VARCHAR(100) NOT NULL UNIQUE,
+    name VARCHAR(191) NOT NULL,
+    category VARCHAR(100) NOT NULL DEFAULT 'Hasil Stone Crusher',
+    unit_name VARCHAR(100) NOT NULL DEFAULT 'Ton',
+    current_stock DOUBLE NOT NULL DEFAULT 0,
+    default_price DOUBLE NOT NULL DEFAULT 0,
+    notes VARCHAR(1000) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    movement_number VARCHAR(100) NOT NULL UNIQUE,
+    stock_item_id BIGINT NOT NULL,
+    movement_type VARCHAR(20) NOT NULL,
+    movement_date VARCHAR(20) NOT NULL,
+    quantity DOUBLE NOT NULL,
+    unit_name VARCHAR(100) NOT NULL DEFAULT 'Ton',
+    source_type VARCHAR(50) NOT NULL DEFAULT 'CRUSHER',
+    weighbridge_factory VARCHAR(191) NOT NULL DEFAULT '',
+    weigh_ticket_number VARCHAR(100) NOT NULL DEFAULT '',
+    gross_weight DOUBLE NOT NULL DEFAULT 0,
+    tare_weight DOUBLE NOT NULL DEFAULT 0,
+    net_weight DOUBLE NOT NULL DEFAULT 0,
+    weigh_photo MEDIUMTEXT,
+    document_id BIGINT,
+    reference VARCHAR(191) NOT NULL DEFAULT '',
+    notes VARCHAR(1000) NOT NULL DEFAULT '',
+    created_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_stock_movements_item (stock_item_id),
+    FOREIGN KEY (stock_item_id) REFERENCES stock_items(id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS dispatch_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    asset_id BIGINT NOT NULL,
+    vehicle_name VARCHAR(191) NOT NULL,
+    plate_number VARCHAR(60) NOT NULL DEFAULT '',
+    driver_id BIGINT,
+    driver_name VARCHAR(191) NOT NULL,
+    destination VARCHAR(255) NOT NULL,
+    cargo_info VARCHAR(255) NOT NULL DEFAULT '',
+    reference VARCHAR(191) NOT NULL DEFAULT '',
+    status VARCHAR(30) NOT NULL DEFAULT 'DELIVERING',
+    departed_at VARCHAR(40) NOT NULL,
+    returned_at VARCHAR(40) NOT NULL DEFAULT '',
+    notes VARCHAR(1000) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_dispatch_logs_status (status),
+    FOREIGN KEY (asset_id) REFERENCES company_assets(id) ON DELETE CASCADE,
+    FOREIGN KEY (driver_id) REFERENCES structural_members(id) ON DELETE SET NULL
+);

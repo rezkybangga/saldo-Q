@@ -71,10 +71,16 @@ func parsePathID(r *http.Request) (int64, error) {
 }
 
 func (a *App) generateCode(table, col, prefix string) string {
+	return a.generateCodeOn(a.DB, table, col, prefix)
+}
+
+func (a *App) generateCodeOn(q interface {
+	QueryRow(query string, args ...any) *sql.Row
+}, table, col, prefix string) string {
 	ym := time.Now().Format("200601")
 	likePattern := fmt.Sprintf("%s-%s-%%", prefix, ym)
 	var count int
 	query := a.q(fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE %s LIKE ?`, table, col))
-	_ = a.DB.QueryRow(query, likePattern).Scan(&count)
+	_ = q.QueryRow(query, likePattern).Scan(&count)
 	return fmt.Sprintf("%s-%s-%04d", prefix, ym, count+1)
 }

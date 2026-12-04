@@ -180,23 +180,9 @@ func (a *App) CreateDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, it := range req.Items {
-		if strings.TrimSpace(it.ItemName) == "" {
-			continue
-		}
-		lineTotal := it.Qty * it.UnitPrice
-		if it.Unit == "" {
-			it.Unit = "pcs"
-		}
-		_, err := tx.Exec(a.q(`
-			INSERT INTO document_items (document_id, item_name, qty, unit, unit_price, total_price, description)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`),
-			docID, it.ItemName, it.Qty, it.Unit, it.UnitPrice, lineTotal, it.Description,
-		)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "Gagal menyimpan item dokumen")
-			return
-		}
+	if err := a.saveDocumentItemsAndStock(tx, docID, req); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -236,7 +222,19 @@ func (a *App) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 
-	res, err := tx.Exec(a.q(`
+	var existingDocNum, existingDocType string
+	if err := tx.QueryRow(a.q(`SELECT doc_number, doc_type FROM documents WHERE id = ?`), id).Scan(&existingDocNum, &existingDocType); err != nil {
+		writeError(w, http.StatusNotFound, "Dokumen tidak ditemukan")
+		return
+	}
+	if req.DocNumber == "" {
+		req.DocNumber = existingDocNum
+	}
+	if req.DocType == "" {
+		req.DocType = existingDocType
+	}
+
+	_, err = tx.Exec(a.q(`
 		UPDATE documents SET
 			doc_date = ?, due_date = ?, contact_id = ?,
 			recipient_name = ?, recipient_address = ?, recipient_phone = ?, status = ?,
@@ -253,28 +251,13 @@ func (a *App) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Gagal memperbarui dokumen")
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		writeError(w, http.StatusNotFound, "Dokumen tidak ditemukan")
-		return
-	}
 
+	a.restoreDocumentStock(tx, id)
 	_, _ = tx.Exec(a.q(`DELETE FROM document_items WHERE document_id = ?`), id)
-	for _, it := range req.Items {
-		if strings.TrimSpace(it.ItemName) == "" {
-			continue
-		}
-		lineTotal := it.Qty * it.UnitPrice
-		if it.Unit == "" {
-			it.Unit = "pcs"
-		}
-		if _, err := tx.Exec(a.q(`
-			INSERT INTO document_items (document_id, item_name, qty, unit, unit_price, total_price, description)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`),
-			id, it.ItemName, it.Qty, it.Unit, it.UnitPrice, lineTotal, it.Description,
-		); err != nil {
-			writeError(w, http.StatusInternalServerError, "Gagal memperbarui item dokumen")
-			return
-		}
+
+	if err := a.saveDocumentItemsAndStock(tx, id, req); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -334,7 +317,7 @@ func (a *App) MarkDocumentPaid(w http.ResponseWriter, r *http.Request) {
 			if claims, ok := auth.UserFromContext(r.Context()); ok {
 				userID = claims.UserID
 			}
-			txNumber := a.generateCode("accounting_transactions", "tx_number", "TRX")
+			txNumber := a.generateCodeOn(tx, "accounting_transactions", "tx_number", "TRX")
 			var cid any
 			if contactID.Valid {
 				cid = contactID.Int64
@@ -379,7 +362,15 @@ func (a *App) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	res, err := a.DB.Exec(a.q(`DELETE FROM documents WHERE id = ?`), id)
+	tx, err := a.DB.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Gagal memulai transaksi hapus")
+		return
+	}
+	defer tx.Rollback()
+
+	a.restoreDocumentStock(tx, id)
+	res, err := tx.Exec(a.q(`DELETE FROM documents WHERE id = ?`), id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menghapus dokumen")
 		return
@@ -388,12 +379,82 @@ func (a *App) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "Dokumen tidak ditemukan")
 		return
 	}
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "Gagal menyelesaikan penghapusan dokumen")
+		return
+	}
 	writeJSON(w, http.StatusOK, "Dokumen berhasil dihapus", nil)
+}
+
+func (a *App) saveDocumentItemsAndStock(tx *sql.Tx, docID int64, req models.Document) error {
+	deductStock := (req.DocType == "INVOICE" || req.DocType == "NOTA") && strings.ToUpper(req.Status) != "BATAL"
+	for idx, it := range req.Items {
+		if strings.TrimSpace(it.ItemName) == "" {
+			continue
+		}
+		lineTotal := it.Qty * it.UnitPrice
+		if it.Unit == "" {
+			it.Unit = "pcs"
+		}
+		_, err := tx.Exec(a.q(`
+			INSERT INTO document_items (document_id, stock_item_id, item_name, qty, unit, unit_price, total_price, description)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+			docID, it.StockItemID, it.ItemName, it.Qty, it.Unit, it.UnitPrice, lineTotal, it.Description,
+		)
+		if err != nil {
+			return fmt.Errorf("gagal menyimpan item dokumen")
+		}
+
+		if deductStock && it.StockItemID != nil && *it.StockItemID > 0 && it.Qty > 0 {
+			movNum := fmt.Sprintf("STK-OUT-%d-%d-%d", docID, idx+1, time.Now().UnixNano()%10000)
+			_, err := tx.Exec(a.q(`
+				INSERT INTO stock_movements (
+					movement_number, stock_item_id, movement_type, movement_date, quantity, unit_name,
+					source_type, net_weight, document_id, reference, notes
+				) VALUES (?, ?, 'OUT', ?, ?, ?, ?, ?, ?, ?, ?)`),
+				movNum, *it.StockItemID, req.DocDate, it.Qty, it.Unit,
+				req.DocType, it.Qty, docID, req.DocNumber,
+				fmt.Sprintf("Keluar via %s %s - %s", req.DocType, req.DocNumber, req.RecipientName),
+			)
+			if err != nil {
+				return fmt.Errorf("gagal mencatat pengeluaran stok dari %s", req.DocType)
+			}
+			_, _ = tx.Exec(
+				a.q(`UPDATE stock_items SET current_stock = current_stock - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`),
+				it.Qty, *it.StockItemID,
+			)
+		}
+	}
+	return nil
+}
+
+func (a *App) restoreDocumentStock(tx *sql.Tx, docID int64) {
+	rows, err := tx.Query(a.q(`SELECT stock_item_id, quantity FROM stock_movements WHERE document_id = ? AND movement_type = 'OUT'`), docID)
+	if err != nil {
+		return
+	}
+	type restoreItem struct {
+		stockID int64
+		qty     float64
+	}
+	var items []restoreItem
+	for rows.Next() {
+		var r restoreItem
+		if err := rows.Scan(&r.stockID, &r.qty); err == nil {
+			items = append(items, r)
+		}
+	}
+	rows.Close()
+
+	for _, it := range items {
+		_, _ = tx.Exec(a.q(`UPDATE stock_items SET current_stock = current_stock + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`), it.qty, it.stockID)
+	}
+	_, _ = tx.Exec(a.q(`DELETE FROM stock_movements WHERE document_id = ?`), docID)
 }
 
 func (a *App) loadDocumentItems(docID int64) []models.DocumentItem {
 	rows, err := a.DB.Query(a.q(`
-		SELECT id, document_id, item_name, qty, unit, unit_price, total_price, description
+		SELECT id, document_id, stock_item_id, item_name, qty, unit, unit_price, total_price, description
 		FROM document_items WHERE document_id = ? ORDER BY id ASC
 	`), docID)
 	if err != nil {
@@ -404,7 +465,12 @@ func (a *App) loadDocumentItems(docID int64) []models.DocumentItem {
 	items := []models.DocumentItem{}
 	for rows.Next() {
 		var it models.DocumentItem
-		if err := rows.Scan(&it.ID, &it.DocumentID, &it.ItemName, &it.Qty, &it.Unit, &it.UnitPrice, &it.TotalPrice, &it.Description); err == nil {
+		var sid sql.NullInt64
+		if err := rows.Scan(&it.ID, &it.DocumentID, &sid, &it.ItemName, &it.Qty, &it.Unit, &it.UnitPrice, &it.TotalPrice, &it.Description); err == nil {
+			if sid.Valid {
+				v := sid.Int64
+				it.StockItemID = &v
+			}
 			items = append(items, it)
 		}
 	}

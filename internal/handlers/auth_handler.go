@@ -23,6 +23,8 @@ var allMenuIDs = []string{
 	"gallery",
 	"esurat",
 	"assets",
+	"stock",
+	"fleet",
 	"structural",
 	"users",
 	"settings",

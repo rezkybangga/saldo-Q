@@ -14,6 +14,8 @@
   import Gallery from './lib/components/Gallery.svelte';
   import ESurat from './lib/components/ESurat.svelte';
   import Assets from './lib/components/Assets.svelte';
+  import StockWeighbridge from './lib/components/StockWeighbridge.svelte';
+  import FleetMonitoring from './lib/components/FleetMonitoring.svelte';
   import Struktural from './lib/components/Struktural.svelte';
   import UserManagement from './lib/components/UserManagement.svelte';
   import Settings from './lib/components/Settings.svelte';
@@ -145,6 +147,10 @@
         <ESurat />
       {:else if activePage === 'assets'}
         <Assets />
+      {:else if activePage === 'stock'}
+        <StockWeighbridge />
+      {:else if activePage === 'fleet'}
+        <FleetMonitoring />
       {:else if activePage === 'structural'}
         <Struktural />
       {:else if activePage === 'users'}

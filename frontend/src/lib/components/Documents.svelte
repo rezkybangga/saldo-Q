@@ -8,6 +8,8 @@
   let documents = [];
   let contacts = [];
   let structuralMembers = [];
+  let stockItems = [];
+  let stockUnits = [];
   let selectedSignerId = '';
   let filterType = '';
   let search = '';
@@ -46,7 +48,7 @@
       notes: '',
       signed_by: signer ? signer.full_name : $companySettings.leader_name || 'Administrator',
       signed_title: signer ? signer.position_title : $companySettings.leader_title || 'Direktur',
-      items: [{ item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }],
+      items: [{ stock_item_id: '', item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }],
     };
   }
 
@@ -54,14 +56,18 @@
 
   async function loadAll() {
     try {
-      const [docsData, contactData, structData] = await Promise.all([
+      const [docsData, contactData, structData, stockData, unitData] = await Promise.all([
         apiFetch(`/api/documents?doc_type=${encodeURIComponent(filterType)}&q=${encodeURIComponent(search)}`),
         apiFetch('/api/contacts'),
         apiFetch('/api/structural?active_only=1'),
+        apiFetch('/api/stock-items'),
+        apiFetch('/api/stock-units'),
       ]);
       documents = docsData || [];
       contacts = contactData || [];
       structuralMembers = structData || [];
+      stockItems = stockData || [];
+      stockUnits = unitData || [];
     } catch {
       // handled
     }
@@ -106,10 +112,21 @@
       signed_by: doc.signed_by || '',
       signed_title: doc.signed_title || matchedSigner?.position_title || $companySettings.leader_title || 'Direktur',
       items: doc.items && doc.items.length
-        ? doc.items.map((it) => ({ ...it }))
-        : [{ item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }],
+        ? doc.items.map((it) => ({ ...it, stock_item_id: it.stock_item_id ? String(it.stock_item_id) : '' }))
+        : [{ stock_item_id: '', item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }],
     };
     showForm = true;
+  }
+
+  function pickStockItem(idx) {
+    const row = form.items[idx];
+    const st = stockItems.find((s) => String(s.id) === String(row.stock_item_id));
+    if (st) {
+      row.item_name = st.name;
+      row.unit = st.unit_name || 'Ton';
+      if (st.default_price > 0) row.unit_price = st.default_price;
+      form.items = [...form.items];
+    }
   }
 
   function pickSigner() {
@@ -130,7 +147,7 @@
   }
 
   function addItem() {
-    form.items = [...form.items, { item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }];
+    form.items = [...form.items, { stock_item_id: '', item_name: '', qty: 1, unit: 'pcs', unit_price: 0, description: '' }];
   }
 
   function removeItem(idx) {
@@ -164,6 +181,7 @@
     const cleanItems = form.items
       .filter((i) => i.item_name.trim() !== '')
       .map((i) => ({
+        stock_item_id: i.stock_item_id ? Number(i.stock_item_id) : null,
         item_name: i.item_name.trim(),
         qty: Number(i.qty || 1),
         unit: i.unit || 'pcs',
@@ -418,20 +436,39 @@
             <table>
               <thead>
                 <tr>
-                  <th>Nama Barang / Jasa</th>
+                  <th>Pilih Stok (Opsional) / Nama Barang &amp; Jasa</th>
                   <th style="width:90px;">Qty</th>
-                  <th style="width:95px;">Satuan</th>
-                  <th style="width:150px;">Harga Satuan</th>
-                  <th style="width:140px; text-align:right;">Subtotal</th>
-                  <th style="width:60px;"></th>
+                  <th style="width:110px;">Satuan</th>
+                  <th style="width:145px;">Harga Satuan</th>
+                  <th style="width:135px; text-align:right;">Subtotal</th>
+                  <th style="width:55px;"></th>
                 </tr>
               </thead>
               <tbody>
                 {#each form.items as item, idx}
                   <tr>
-                    <td><input class="input" type="text" placeholder="Nama item" bind:value={item.item_name} /></td>
+                    <td>
+                      {#if stockItems.length > 0}
+                        <select
+                          class="select"
+                          style="margin-bottom:5px; font-size:0.8rem; padding:6px 8px;"
+                          bind:value={item.stock_item_id}
+                          on:change={() => pickStockItem(idx)}
+                        >
+                          <option value="">-- Input Manual / Pilih dari Stok Koral --</option>
+                          {#each stockItems as st}
+                            <option value={String(st.id)}>
+                              [Stok: {st.current_stock} {st.unit_name}] {st.name}
+                            </option>
+                          {/each}
+                        </select>
+                      {/if}
+                      <input class="input" type="text" placeholder="Nama item / barang" bind:value={item.item_name} />
+                    </td>
                     <td><input class="input" type="number" min="0.01" step="any" bind:value={item.qty} /></td>
-                    <td><input class="input" type="text" placeholder="pcs" bind:value={item.unit} /></td>
+                    <td>
+                      <input class="input" list="doc-units-list" placeholder="Ton / pcs" bind:value={item.unit} />
+                    </td>
                     <td><input class="input" type="number" min="0" step="any" bind:value={item.unit_price} /></td>
                     <td style="text-align:right; font-weight:700;">{formatRupiah(Number(item.qty || 0) * Number(item.unit_price || 0))}</td>
                     <td>
@@ -441,6 +478,11 @@
                 {/each}
               </tbody>
             </table>
+            <datalist id="doc-units-list">
+              {#each stockUnits as u}
+                <option value={u.name}></option>
+              {/each}
+            </datalist>
           </div>
 
           <div class="grid-3">

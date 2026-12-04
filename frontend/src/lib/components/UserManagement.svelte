@@ -12,6 +12,8 @@
     { id: 'gallery', label: 'Gallery Pengerjaan' },
     { id: 'esurat', label: 'e-Surat Digital' },
     { id: 'assets', label: 'Aset Perusahaan' },
+    { id: 'stock', label: 'Stok & Timbangan Pabrik' },
+    { id: 'fleet', label: 'Monitoring Armada & Driver' },
     { id: 'structural', label: 'Struktural (Direktur & Pegawai)' },
     { id: 'settings', label: 'Pengaturan Usaha' },
   ];
@@ -86,7 +88,7 @@
     if (preset === 'all') {
       form.allowed_menus = MENU_OPTIONS.map((m) => m.id);
     } else if (preset === 'pegawai') {
-      form.allowed_menus = ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets'];
+      form.allowed_menus = ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets', 'stock', 'fleet'];
     } else {
       form.allowed_menus = [];
     }

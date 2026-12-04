@@ -109,6 +109,23 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	api.HandleFunc("DELETE /api/assets/attachments/{id}", app.DeleteAssetAttachment)
 	api.HandleFunc("DELETE /api/assets/{id}", app.DeleteAsset)
 
+	// Stok Koral, Satuan & Timbangan Pabrik
+	api.HandleFunc("GET /api/stock-units", app.ListStockUnits)
+	api.HandleFunc("POST /api/stock-units", app.CreateStockUnit)
+	api.HandleFunc("DELETE /api/stock-units/{id}", app.DeleteStockUnit)
+	api.HandleFunc("GET /api/stock-items", app.ListStockItems)
+	api.HandleFunc("POST /api/stock-items", app.CreateStockItem)
+	api.HandleFunc("PUT /api/stock-items/{id}", app.UpdateStockItem)
+	api.HandleFunc("DELETE /api/stock-items/{id}", app.DeleteStockItem)
+	api.HandleFunc("GET /api/stock-movements", app.ListStockMovements)
+	api.HandleFunc("POST /api/stock-movements", app.CreateStockMovement)
+	api.HandleFunc("DELETE /api/stock-movements/{id}", app.DeleteStockMovement)
+
+	// Monitoring Armada Truk & Driver
+	api.HandleFunc("GET /api/fleet/overview", app.FleetOverview)
+	api.HandleFunc("POST /api/fleet/dispatch", app.DispatchFleet)
+	api.HandleFunc("POST /api/fleet/return", app.ReturnFleetStandby)
+
 	mux.Handle("/api/", auth.RequireAuth(cfg.SessionSecret, api))
 
 	if !cfg.IsVercel {

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"database/sql"
 	"net/http"
 	"strings"
 
@@ -12,7 +13,9 @@ func (a *App) ListStructuralMembers(w http.ResponseWriter, r *http.Request) {
 	activeOnly := strings.TrimSpace(r.URL.Query().Get("active_only"))
 
 	query := `
-		SELECT id, full_name, position_type, position_title, nip, phone, email, is_active, created_at, updated_at
+		SELECT id, full_name, position_type, position_title, nip, phone, email, is_active,
+		       COALESCE(duty_status, 'STANDBY'), current_vehicle_id, COALESCE(current_vehicle_plate, ''),
+		       COALESCE(current_destination, ''), created_at, updated_at
 		FROM structural_members
 		WHERE 1=1
 	`
@@ -37,14 +40,21 @@ func (a *App) ListStructuralMembers(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var m models.StructuralMember
 		var activeInt int
+		var vehID sql.NullInt64
 		if err := rows.Scan(
 			&m.ID, &m.FullName, &m.PositionType, &m.PositionTitle,
-			&m.NIP, &m.Phone, &m.Email, &activeInt, &m.CreatedAt, &m.UpdatedAt,
+			&m.NIP, &m.Phone, &m.Email, &activeInt,
+			&m.DutyStatus, &vehID, &m.CurrentVehiclePlate, &m.CurrentDestination,
+			&m.CreatedAt, &m.UpdatedAt,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal membaca data struktural")
 			return
 		}
 		m.IsActive = activeInt == 1
+		if vehID.Valid {
+			v := vehID.Int64
+			m.CurrentVehicleID = &v
+		}
 		list = append(list, m)
 	}
 

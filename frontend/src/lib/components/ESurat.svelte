@@ -8,9 +8,11 @@
   let letters = [];
   let contacts = [];
   let structuralMembers = [];
+  let vehicleAssets = [];
   let selectedSenderId = '';
   let selectedParty1Id = '';
   let selectedDriverId = '';
+  let selectedVehicleId = '';
   let filterType = '';
   let search = '';
 
@@ -98,14 +100,16 @@
 
   async function loadAll() {
     try {
-      const [lData, cData, sData] = await Promise.all([
+      const [lData, cData, sData, vData] = await Promise.all([
         apiFetch(`/api/letters?letter_type=${encodeURIComponent(filterType)}&q=${encodeURIComponent(search)}`),
         apiFetch('/api/contacts'),
         apiFetch('/api/structural?active_only=1'),
+        apiFetch('/api/assets?category=Kendaraan'),
       ]);
       letters = lData || [];
       contacts = cData || [];
       structuralMembers = sData || [];
+      vehicleAssets = vData || [];
     } catch {
       // handled
     }
@@ -134,6 +138,7 @@
     selectedSenderId = dir ? String(dir.id) : '';
     selectedParty1Id = dir ? String(dir.id) : '';
     selectedDriverId = '';
+    selectedVehicleId = '';
     showModal = true;
   }
 
@@ -189,6 +194,13 @@
     const m = structuralMembers.find((x) => String(x.id) === String(selectedDriverId));
     if (m) {
       form.payload.driver_name = m.full_name;
+    }
+  }
+
+  function pickVehicleAsset() {
+    const v = vehicleAssets.find((x) => String(x.id) === String(selectedVehicleId));
+    if (v) {
+      form.payload.vehicle_number = v.plate_number ? `${v.plate_number} (${v.name})` : v.name;
     }
   }
 
@@ -493,7 +505,15 @@
                 <input class="input" type="text" placeholder="Nama pengirim / driver" bind:value={form.payload.driver_name} />
               </div>
               <div class="form-group">
-                <label class="form-label">Nomor Kendaraan / Ekspedisi</label>
+                <label class="form-label">Nomor Kendaraan / Truk Aset (NOPOL)</label>
+                <select class="select" bind:value={selectedVehicleId} on:change={pickVehicleAsset} style="margin-bottom:6px;">
+                  <option value="">-- Pilih Truk dari Aset Perusahaan (Opsional) --</option>
+                  {#each vehicleAssets as va}
+                    <option value={String(va.id)}>
+                      {va.plate_number || 'Tanpa NOPOL'} — {va.name} ({va.dispatch_status === 'DELIVERING' ? 'Mengirim' : 'Standby'})
+                    </option>
+                  {/each}
+                </select>
                 <input class="input" type="text" placeholder="Contoh: B 1234 XYZ" bind:value={form.payload.vehicle_number} />
               </div>
             </div>

@@ -18,6 +18,8 @@
     { id: 'gallery', label: 'Gallery Pengerjaan', desc: 'Bukti Foto & Deskripsi', icon: 'gallery' },
     { id: 'esurat', label: 'e-Surat', desc: 'Jalan, Penawaran, Kerjasama', icon: 'esurat' },
     { id: 'assets', label: 'Aset Perusahaan', desc: 'Nilai, Spesifikasi & Surat', icon: 'assets' },
+    { id: 'stock', label: 'Stok & Timbangan', desc: 'Koral, Satuan & Foto Timbang', icon: 'stock' },
+    { id: 'fleet', label: 'Monitoring Armada', desc: 'Status Truk NOPOL & Driver', icon: 'fleet' },
     { id: 'structural', label: 'Struktural', desc: 'Direktur & Data Pegawai', icon: 'structural' },
     { id: 'users', label: 'Manajemen User', desc: 'Verifikasi & Hak Akses', icon: 'users', adminOnly: true },
     { id: 'settings', label: 'Pengaturan Usaha', desc: 'Kop Surat & Akun', icon: 'settings' },
@@ -127,6 +129,19 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+            </svg>
+          {:else if m.icon === 'stock'}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l5-5 4 4 9-9" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 20H3v-2" />
+              <circle cx="8" cy="12" r="1.5" />
+              <circle cx="12" cy="16" r="1.5" />
+            </svg>
+          {:else if m.icon === 'fleet'}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h11v9H3zM14 9h4l3 3v3h-7V9z" />
+              <circle cx="7" cy="17.5" r="2" />
+              <circle cx="17.5" cy="17.5" r="2" />
             </svg>
           {:else if m.icon === 'structural'}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
