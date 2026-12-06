@@ -72,43 +72,75 @@ func (a *App) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		Username     string   `json:"username"`
-		Password     string   `json:"password"`
-		FullName     string   `json:"full_name"`
-		Email        string   `json:"email"`
-		Role         string   `json:"role"`
-		Status       string   `json:"status"`
-		AllowedMenus []string `json:"allowed_menus"`
-	}
-	if err := decodeJSON(r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "Format data user tidak valid")
-		return
-	}
+	reqContent := strings.ToLower(r.Header.Get("Content-Type"))
+	var username, password, fullName, email, role, status string
+	var allowedMenus []string
+	var avatarURL string
 
-	req.Username = strings.TrimSpace(req.Username)
-	req.FullName = strings.TrimSpace(req.FullName)
-	req.Email = strings.TrimSpace(req.Email)
-	req.Role = normalizeRole(req.Role)
-	if req.Status == "" {
-		req.Status = "ACTIVE"
+	if strings.HasPrefix(reqContent, "multipart/form-data") {
+		if err := r.ParseMultipartForm(10 << 20); err != nil {
+			writeError(w, http.StatusBadRequest, "Format form user tidak valid")
+			return
+		}
+		username = strings.TrimSpace(r.FormValue("username"))
+		password = r.FormValue("password")
+		fullName = strings.TrimSpace(r.FormValue("full_name"))
+		email = strings.TrimSpace(r.FormValue("email"))
+		role = normalizeRole(r.FormValue("role"))
+		status = strings.ToUpper(strings.TrimSpace(r.FormValue("status")))
+		if rawMenus := strings.TrimSpace(r.FormValue("allowed_menus")); rawMenus != "" {
+			_ = json.Unmarshal([]byte(rawMenus), &allowedMenus)
+		}
+		if file, header, err := r.FormFile("avatar"); err == nil {
+			defer file.Close()
+			saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 2*1024*1024)
+			if saveErr != nil {
+				writeError(w, http.StatusBadRequest, saveErr.Error())
+				return
+			}
+			avatarURL = saved
+		}
 	} else {
-		req.Status = strings.ToUpper(strings.TrimSpace(req.Status))
+		var req struct {
+			Username     string   `json:"username"`
+			Password     string   `json:"password"`
+			FullName     string   `json:"full_name"`
+			Email        string   `json:"email"`
+			Role         string   `json:"role"`
+			Status       string   `json:"status"`
+			AllowedMenus []string `json:"allowed_menus"`
+			AvatarURL    string   `json:"avatar_url"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			writeError(w, http.StatusBadRequest, "Format data user tidak valid")
+			return
+		}
+		username = strings.TrimSpace(req.Username)
+		password = req.Password
+		fullName = strings.TrimSpace(req.FullName)
+		email = strings.TrimSpace(req.Email)
+		role = normalizeRole(req.Role)
+		status = strings.ToUpper(strings.TrimSpace(req.Status))
+		allowedMenus = req.AllowedMenus
+		avatarURL = strings.TrimSpace(req.AvatarURL)
 	}
 
-	if req.Username == "" || len(req.Password) < 6 || req.FullName == "" {
+	if status == "" {
+		status = "ACTIVE"
+	}
+	if username == "" || len(password) < 6 || fullName == "" {
 		writeError(w, http.StatusBadRequest, "Nama lengkap, username, dan password (min. 6 karakter) wajib diisi")
 		return
 	}
 
-	hash, err := auth.HashPassword(req.Password)
+	hash, err := auth.HashPassword(password)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal memproses password")
 		return
 	}
 
-	menus := req.AllowedMenus
-	if isAdminRole(req.Role) {
+	menus := allowedMenus
+	if isAdminRole(role) {
 		menus = allMenuIDs
 	}
 	if menus == nil {
@@ -117,22 +149,22 @@ func (a *App) CreateUser(w http.ResponseWriter, r *http.Request) {
 	menusBytes, _ := json.Marshal(menus)
 
 	var emailVal any
-	if req.Email != "" {
-		emailVal = req.Email
+	if email != "" {
+		emailVal = email
 	}
 
 	id, err := a.Store.InsertAndGetID(
 		a.DB,
-		`INSERT INTO users (username, email, password_hash, full_name, role, status, allowed_menus, auth_provider)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 'local')`,
-		req.Username, emailVal, hash, req.FullName, req.Role, req.Status, string(menusBytes),
+		`INSERT INTO users (username, email, password_hash, full_name, role, status, allowed_menus, auth_provider, avatar_url)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 'local', ?)`,
+		username, emailVal, hash, fullName, role, status, string(menusBytes), avatarURL,
 	)
 	if err != nil {
 		writeError(w, http.StatusConflict, "Username atau email sudah digunakan")
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, "Pengguna '"+req.FullName+"' berhasil ditambahkan!", map[string]any{"id": id})
+	writeJSON(w, http.StatusCreated, "Pengguna '"+fullName+"' berhasil ditambahkan!", map[string]any{"id": id, "avatar_url": avatarURL})
 }
 
 func (a *App) UpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -147,35 +179,86 @@ func (a *App) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		FullName     string   `json:"full_name"`
-		Email        string   `json:"email"`
-		Role         string   `json:"role"`
-		Status       string   `json:"status"`
-		AllowedMenus []string `json:"allowed_menus"`
-		NewPassword  string   `json:"new_password"`
-	}
-	if err := decodeJSON(r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "Format data tidak valid")
+	var existingAvatar sql.NullString
+	if err := a.DB.QueryRow(a.q(`SELECT avatar_url FROM users WHERE id = ?`), id).Scan(&existingAvatar); err != nil {
+		writeError(w, http.StatusNotFound, "Pengguna tidak ditemukan")
 		return
 	}
 
-	req.FullName = strings.TrimSpace(req.FullName)
-	req.Email = strings.TrimSpace(req.Email)
-	req.Role = normalizeRole(req.Role)
-	req.Status = strings.ToUpper(strings.TrimSpace(req.Status))
+	reqContent := strings.ToLower(r.Header.Get("Content-Type"))
+	var fullName, email, role, status, newPassword string
+	var allowedMenus []string
+	avatarURL := existingAvatar.String
+	removeAvatar := false
 
-	if req.FullName == "" {
+	if strings.HasPrefix(reqContent, "multipart/form-data") {
+		if err := r.ParseMultipartForm(10 << 20); err != nil {
+			writeError(w, http.StatusBadRequest, "Format data tidak valid")
+			return
+		}
+		fullName = strings.TrimSpace(r.FormValue("full_name"))
+		email = strings.TrimSpace(r.FormValue("email"))
+		role = normalizeRole(r.FormValue("role"))
+		status = strings.ToUpper(strings.TrimSpace(r.FormValue("status")))
+		newPassword = r.FormValue("new_password")
+		removeAvatar = r.FormValue("remove_avatar") == "1" || r.FormValue("remove_avatar") == "true"
+		if rawMenus := strings.TrimSpace(r.FormValue("allowed_menus")); rawMenus != "" {
+			_ = json.Unmarshal([]byte(rawMenus), &allowedMenus)
+		}
+		if file, header, err := r.FormFile("avatar"); err == nil {
+			defer file.Close()
+			saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 2*1024*1024)
+			if saveErr != nil {
+				writeError(w, http.StatusBadRequest, saveErr.Error())
+				return
+			}
+			a.removeLocalUploadFile(existingAvatar.String, "avatars")
+			avatarURL = saved
+			removeAvatar = false
+		}
+	} else {
+		var req struct {
+			FullName     string   `json:"full_name"`
+			Email        string   `json:"email"`
+			Role         string   `json:"role"`
+			Status       string   `json:"status"`
+			AllowedMenus []string `json:"allowed_menus"`
+			NewPassword  string   `json:"new_password"`
+			RemoveAvatar bool     `json:"remove_avatar"`
+			AvatarURL    *string  `json:"avatar_url"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			writeError(w, http.StatusBadRequest, "Format data tidak valid")
+			return
+		}
+		fullName = strings.TrimSpace(req.FullName)
+		email = strings.TrimSpace(req.Email)
+		role = normalizeRole(req.Role)
+		status = strings.ToUpper(strings.TrimSpace(req.Status))
+		allowedMenus = req.AllowedMenus
+		newPassword = req.NewPassword
+		removeAvatar = req.RemoveAvatar
+		if req.AvatarURL != nil {
+			avatarURL = strings.TrimSpace(*req.AvatarURL)
+		}
+	}
+
+	if removeAvatar {
+		a.removeLocalUploadFile(existingAvatar.String, "avatars")
+		avatarURL = ""
+	}
+
+	if fullName == "" {
 		writeError(w, http.StatusBadRequest, "Nama lengkap wajib diisi")
 		return
 	}
-	if id == claims.UserID && (!isAdminRole(req.Role) || req.Status != "ACTIVE") {
+	if id == claims.UserID && (!isAdminRole(role) || status != "ACTIVE") {
 		writeError(w, http.StatusBadRequest, "Anda tidak dapat menurunkan role atau menonaktifkan akun Anda sendiri")
 		return
 	}
 
-	menus := req.AllowedMenus
-	if isAdminRole(req.Role) {
+	menus := allowedMenus
+	if isAdminRole(role) {
 		menus = allMenuIDs
 	}
 	if menus == nil {
@@ -184,13 +267,13 @@ func (a *App) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	menusBytes, _ := json.Marshal(menus)
 
 	var emailVal any
-	if req.Email != "" {
-		emailVal = req.Email
+	if email != "" {
+		emailVal = email
 	}
 
 	res, err := a.DB.Exec(
-		a.q(`UPDATE users SET full_name = ?, email = ?, role = ?, status = ?, allowed_menus = ? WHERE id = ?`),
-		req.FullName, emailVal, req.Role, req.Status, string(menusBytes), id,
+		a.q(`UPDATE users SET full_name = ?, email = ?, role = ?, status = ?, allowed_menus = ?, avatar_url = ? WHERE id = ?`),
+		fullName, emailVal, role, status, string(menusBytes), avatarURL, id,
 	)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Gagal memperbarui data pengguna (email mungkin duplikat)")
@@ -201,17 +284,17 @@ func (a *App) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if strings.TrimSpace(req.NewPassword) != "" {
-		if len(req.NewPassword) < 6 {
+	if strings.TrimSpace(newPassword) != "" {
+		if len(newPassword) < 6 {
 			writeError(w, http.StatusBadRequest, "Password baru minimal 6 karakter")
 			return
 		}
-		if hash, err := auth.HashPassword(req.NewPassword); err == nil {
+		if hash, err := auth.HashPassword(newPassword); err == nil {
 			_, _ = a.DB.Exec(a.q(`UPDATE users SET password_hash = ? WHERE id = ?`), hash, id)
 		}
 	}
 
-	writeJSON(w, http.StatusOK, "Data pengguna & hak akses menu berhasil diperbarui!", nil)
+	writeJSON(w, http.StatusOK, "Data pengguna & hak akses menu berhasil diperbarui!", map[string]any{"avatar_url": avatarURL})
 }
 
 func (a *App) VerifyUser(w http.ResponseWriter, r *http.Request) {
@@ -287,6 +370,9 @@ func (a *App) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var existingAvatar sql.NullString
+	_ = a.DB.QueryRow(a.q(`SELECT avatar_url FROM users WHERE id = ?`), id).Scan(&existingAvatar)
+
 	res, err := a.DB.Exec(a.q(`DELETE FROM users WHERE id = ?`), id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menghapus pengguna")
@@ -296,6 +382,49 @@ func (a *App) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "Pengguna tidak ditemukan")
 		return
 	}
+	a.removeLocalUploadFile(existingAvatar.String, "avatars")
 
 	writeJSON(w, http.StatusOK, "Pengguna berhasil dihapus", nil)
+}
+
+func (a *App) UploadMyAvatar(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Belum login")
+		return
+	}
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "Format upload foto tidak valid")
+		return
+	}
+
+	var existingAvatar sql.NullString
+	_ = a.DB.QueryRow(a.q(`SELECT avatar_url FROM users WHERE id = ?`), claims.UserID).Scan(&existingAvatar)
+
+	if r.FormValue("remove_avatar") == "1" {
+		a.removeLocalUploadFile(existingAvatar.String, "avatars")
+		_, _ = a.DB.Exec(a.q(`UPDATE users SET avatar_url = '' WHERE id = ?`), claims.UserID)
+		writeJSON(w, http.StatusOK, "Foto profil dihapus", map[string]any{"avatar_url": ""})
+		return
+	}
+
+	file, header, err := r.FormFile("avatar")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Pilih file foto profil terlebih dahulu")
+		return
+	}
+	defer file.Close()
+
+	saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 2*1024*1024)
+	if saveErr != nil {
+		writeError(w, http.StatusBadRequest, saveErr.Error())
+		return
+	}
+	a.removeLocalUploadFile(existingAvatar.String, "avatars")
+	if _, err := a.DB.Exec(a.q(`UPDATE users SET avatar_url = ? WHERE id = ?`), saved, claims.UserID); err != nil {
+		writeError(w, http.StatusInternalServerError, "Gagal memperbarui foto profil")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, "Foto profil berhasil diperbarui!", map[string]any{"avatar_url": saved})
 }

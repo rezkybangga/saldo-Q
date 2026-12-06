@@ -179,7 +179,7 @@ func (a *App) ListTransactions(w http.ResponseWriter, r *http.Request) {
 		SELECT t.id, t.tx_number, t.tx_date, t.tx_type,
 		       t.debit_account_id, ad.name, ad.code,
 		       t.credit_account_id, ac.name, ac.code,
-		       t.contact_id, COALESCE(c.name, ''), t.amount, t.description, t.reference, t.created_at
+		       t.contact_id, COALESCE(c.name, ''), t.amount, t.description, t.reference, COALESCE(t.receipt_image, ''), t.created_at
 		FROM accounting_transactions t
 		JOIN accounts ad ON ad.id = t.debit_account_id
 		JOIN accounts ac ON ac.id = t.credit_account_id
@@ -213,7 +213,7 @@ func (a *App) ListTransactions(w http.ResponseWriter, r *http.Request) {
 			&t.ID, &t.TxNumber, &t.TxDate, &t.TxType,
 			&t.DebitAccountID, &t.DebitAccountName, &t.DebitAccountCode,
 			&t.CreditAccountID, &t.CreditAccountName, &t.CreditAccountCode,
-			&contactID, &t.ContactName, &t.Amount, &t.Description, &t.Reference, &t.CreatedAt,
+			&contactID, &t.ContactName, &t.Amount, &t.Description, &t.Reference, &t.ReceiptImage, &t.CreatedAt,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal membaca data transaksi")
 			return
@@ -238,6 +238,7 @@ func (a *App) CreateTransaction(w http.ResponseWriter, r *http.Request) {
 		Amount          float64 `json:"amount"`
 		Description     string  `json:"description"`
 		Reference       string  `json:"reference"`
+		ReceiptImage    string  `json:"receipt_image"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "Format data transaksi tidak valid")
@@ -274,9 +275,9 @@ func (a *App) CreateTransaction(w http.ResponseWriter, r *http.Request) {
 	txNumber := a.generateCode("accounting_transactions", "tx_number", "TRX")
 	id, err := a.Store.InsertAndGetID(
 		a.DB,
-		`INSERT INTO accounting_transactions (tx_number, tx_date, tx_type, debit_account_id, credit_account_id, contact_id, amount, description, reference, created_by)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		txNumber, req.TxDate, req.TxType, req.DebitAccountID, req.CreditAccountID, req.ContactID, req.Amount, req.Description, strings.TrimSpace(req.Reference), userID,
+		`INSERT INTO accounting_transactions (tx_number, tx_date, tx_type, debit_account_id, credit_account_id, contact_id, amount, description, reference, receipt_image, created_by)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		txNumber, req.TxDate, req.TxType, req.DebitAccountID, req.CreditAccountID, req.ContactID, req.Amount, req.Description, strings.TrimSpace(req.Reference), strings.TrimSpace(req.ReceiptImage), userID,
 	)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Gagal menyimpan transaksi akuntansi: periksa akun/relasi yang dipilih")

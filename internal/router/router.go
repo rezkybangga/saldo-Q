@@ -18,6 +18,9 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	if !cfg.IsVercel {
 		_ = os.MkdirAll(filepath.Join(cfg.UploadDir, "gallery"), 0o755)
 		_ = os.MkdirAll(filepath.Join(cfg.UploadDir, "assets"), 0o755)
+		_ = os.MkdirAll(filepath.Join(cfg.UploadDir, "avatars"), 0o755)
+		_ = os.MkdirAll(filepath.Join(cfg.UploadDir, "weighbridge"), 0o755)
+		_ = os.MkdirAll(filepath.Join(cfg.UploadDir, "receipts"), 0o755)
 	}
 
 	store, err := db.Open(cfg.DatabaseURL, cfg.DBPath)
@@ -44,6 +47,8 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/auth/me", app.Me)
 	api.HandleFunc("POST /api/auth/change-password", app.ChangePassword)
+	api.HandleFunc("POST /api/auth/avatar", app.UploadMyAvatar)
+	api.HandleFunc("GET /api/system/metrics", app.GetSystemMetrics)
 
 	// Accounting
 	api.HandleFunc("GET /api/accounting/summary", app.AccountingSummary)
@@ -108,6 +113,26 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	api.HandleFunc("POST /api/assets/{id}/attachments", app.AddAssetAttachment)
 	api.HandleFunc("DELETE /api/assets/attachments/{id}", app.DeleteAssetAttachment)
 	api.HandleFunc("DELETE /api/assets/{id}", app.DeleteAsset)
+
+	// Stok Barang & Timbangan
+	api.HandleFunc("GET /api/stock/units", app.ListStockUnits)
+	api.HandleFunc("POST /api/stock/units", app.CreateStockUnit)
+	api.HandleFunc("DELETE /api/stock/units/{id}", app.DeleteStockUnit)
+	api.HandleFunc("GET /api/stock/items", app.ListStockItems)
+	api.HandleFunc("POST /api/stock/items", app.CreateStockItem)
+	api.HandleFunc("PUT /api/stock/items/{id}", app.UpdateStockItem)
+	api.HandleFunc("DELETE /api/stock/items/{id}", app.DeleteStockItem)
+	api.HandleFunc("GET /api/stock/movements", app.ListStockMovements)
+	api.HandleFunc("POST /api/stock/movements", app.CreateStockMovement)
+	api.HandleFunc("DELETE /api/stock/movements/{id}", app.DeleteStockMovement)
+
+	// Monitoring Armada Truk & Driver
+	api.HandleFunc("GET /api/fleet", app.GetFleetOverview)
+	api.HandleFunc("POST /api/fleet/dispatch", app.CreateDispatch)
+	api.HandleFunc("POST /api/fleet/dispatch/{id}/complete", app.CompleteDispatch)
+	api.HandleFunc("DELETE /api/fleet/dispatch/{id}", app.DeleteDispatch)
+	api.HandleFunc("POST /api/fleet/vehicles/{id}/status", app.UpdateVehicleFleetStatus)
+	api.HandleFunc("POST /api/fleet/drivers/{id}/status", app.UpdateDriverDutyStatus)
 
 	mux.Handle("/api/", auth.RequireAuth(cfg.SessionSecret, api))
 

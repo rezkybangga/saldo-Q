@@ -1,0 +1,531 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Crosshair, Edit3, ExternalLink, MapPin, Plus, Tag, Trash2 } from 'lucide-react';
+import { apiFetch, notifyAlert } from '@/lib/api';
+import { extractCoordsFromMapsUrl } from '@/lib/format';
+import { ProtectedPage } from '@/components/ProtectedPage';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+export default function ContactsPage() {
+  const [categories, setCategories] = useState([]);
+  const [contacts, setContacts] = useState([]);
+  const [filterCatId, setFilterCatId] = useState('');
+  const [search, setSearch] = useState('');
+
+  const [showContactModal, setShowContactModal] = useState(false);
+  const [showCatModal, setShowCatModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [catForm, setCatForm] = useState({ name: '', color: '#0d9468' });
+
+  const [form, setForm] = useState({
+    category_id: '',
+    name: '',
+    pic_name: '',
+    phone: '',
+    email: '',
+    address: '',
+    maps_url: '',
+    latitude: '',
+    longitude: '',
+    notes: '',
+  });
+
+  const mapContainerRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const markerRef = useRef(null);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [cats, list] = await Promise.all([
+        apiFetch('/api/contact-categories'),
+        apiFetch(`/api/contacts?category_id=${encodeURIComponent(filterCatId)}&q=${encodeURIComponent(search)}`),
+      ]);
+      setCategories(cats || []);
+      setContacts(list || []);
+    } catch {
+      // handled
+    }
+  }, [filterCatId, search]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    if (!showContactModal) {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+        markerRef.current = null;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (cancelled || !mapContainerRef.current) return;
+      const L = (await import('leaflet')).default;
+      if (cancelled || !mapContainerRef.current) return;
+
+      const lat = Number(form.latitude) || -6.2088;
+      const lng = Number(form.longitude) || 106.8456;
+
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+      }
+
+      const map = L.map(mapContainerRef.current).setView([lat, lng], form.latitude ? 15 : 11);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+      }).addTo(map);
+
+      const updatePin = (newLat, newLng) => {
+        if (markerRef.current) {
+          markerRef.current.setLatLng([newLat, newLng]);
+        } else {
+          markerRef.current = L.circleMarker([newLat, newLng], {
+            radius: 9,
+            color: '#0d9468',
+            fillColor: '#10b981',
+            fillOpacity: 0.9,
+          }).addTo(map);
+        }
+        setForm((prev) => ({
+          ...prev,
+          latitude: String(newLat.toFixed(6)),
+          longitude: String(newLng.toFixed(6)),
+          maps_url: prev.maps_url || `https://maps.google.com/?q=${newLat.toFixed(6)},${newLng.toFixed(6)}`,
+        }));
+      };
+
+      if (form.latitude && form.longitude) {
+        markerRef.current = L.circleMarker([lat, lng], {
+          radius: 9,
+          color: '#0d9468',
+          fillColor: '#10b981',
+          fillOpacity: 0.9,
+        }).addTo(map);
+      }
+
+      map.on('click', (e) => updatePin(e.latlng.lat, e.latlng.lng));
+      mapInstanceRef.current = map;
+      setTimeout(() => map.invalidateSize(), 200);
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showContactModal]);
+
+  const openNew = () => {
+    setEditingId(null);
+    setForm({
+      category_id: categories[0] ? String(categories[0].id) : '',
+      name: '',
+      pic_name: '',
+      phone: '',
+      email: '',
+      address: '',
+      maps_url: '',
+      latitude: '',
+      longitude: '',
+      notes: '',
+    });
+    setShowContactModal(true);
+  };
+
+  const openEdit = (c) => {
+    setEditingId(c.id);
+    setForm({
+      category_id: String(c.category_id),
+      name: c.name,
+      pic_name: c.pic_name || '',
+      phone: c.phone,
+      email: c.email || '',
+      address: c.address,
+      maps_url: c.maps_url || '',
+      latitude: c.latitude ?? '',
+      longitude: c.longitude ?? '',
+      notes: c.notes || '',
+    });
+    setShowContactModal(true);
+  };
+
+  const handleMapsUrlPaste = (url) => {
+    setForm((prev) => {
+      const coords = extractCoordsFromMapsUrl(url);
+      if (coords) {
+        return {
+          ...prev,
+          maps_url: url,
+          latitude: String(coords.lat),
+          longitude: String(coords.lng),
+        };
+      }
+      return { ...prev, maps_url: url };
+    });
+  };
+
+  const detectGps = () => {
+    if (!navigator.geolocation) {
+      notifyAlert('error', 'Browser tidak mendukung GPS.', 'GPS');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        setForm((prev) => ({
+          ...prev,
+          latitude: lat,
+          longitude: lng,
+          maps_url: `https://maps.google.com/?q=${lat},${lng}`,
+        }));
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.setView([Number(lat), Number(lng)], 15);
+        }
+      },
+      () => notifyAlert('error', 'Gagal mendeteksi lokasi GPS.', 'GPS')
+    );
+  };
+
+  const saveContact = async (e) => {
+    e.preventDefault();
+    const payload = {
+      ...form,
+      category_id: Number(form.category_id),
+      latitude: form.latitude !== '' ? Number(form.latitude) : null,
+      longitude: form.longitude !== '' ? Number(form.longitude) : null,
+    };
+    try {
+      if (editingId) {
+        await apiFetch(`/api/contacts/${editingId}`, {
+          method: 'PUT',
+          body: payload,
+          notifySuccess: true,
+          successTitle: 'Kontak Diperbarui',
+        });
+      } else {
+        await apiFetch('/api/contacts', {
+          method: 'POST',
+          body: payload,
+          notifySuccess: true,
+          successTitle: 'Kontak Disimpan',
+        });
+      }
+      setShowContactModal(false);
+      await loadAll();
+    } catch {
+      // handled
+    }
+  };
+
+  const deleteContact = async (c) => {
+    if (!confirm(`Hapus kontak "${c.name}"?`)) return;
+    try {
+      await apiFetch(`/api/contacts/${c.id}`, {
+        method: 'DELETE',
+        notifySuccess: true,
+        successTitle: 'Kontak Dihapus',
+      });
+      await loadAll();
+    } catch {
+      // handled
+    }
+  };
+
+  const saveCategory = async (e) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/contact-categories', {
+        method: 'POST',
+        body: catForm,
+        notifySuccess: true,
+        successTitle: 'Kategori Ditambahkan',
+      });
+      setCatForm({ name: '', color: '#0d9468' });
+      setShowCatModal(false);
+      await loadAll();
+    } catch {
+      // handled
+    }
+  };
+
+  const deleteCategory = async (cat) => {
+    if (!confirm(`Hapus kategori "${cat.name}"?`)) return;
+    try {
+      await apiFetch(`/api/contact-categories/${cat.id}`, {
+        method: 'DELETE',
+        notifySuccess: true,
+        successTitle: 'Kategori Dihapus',
+      });
+      await loadAll();
+    } catch {
+      // handled
+    }
+  };
+
+  return (
+    <ProtectedPage menuId="contacts">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight">Data Relasi &amp; Peta Maps</h1>
+            <p className="text-sm text-muted-foreground">
+              Kelola Pelanggan, Vendor, Instansi, kategori baru, dan pin lokasi Maps interaktif.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setShowCatModal(true)}>
+              <Tag className="h-4 w-4" />
+              Kategori Baru
+            </Button>
+            <Button size="sm" onClick={openNew}>
+              <Plus className="h-4 w-4" />
+              Tambah Relasi
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant={filterCatId === '' ? 'default' : 'outline'}
+            onClick={() => setFilterCatId('')}
+          >
+            Semua ({contacts.length})
+          </Button>
+          {categories.map((cat) => (
+            <Button
+              key={cat.id}
+              size="sm"
+              variant={String(filterCatId) === String(cat.id) ? 'default' : 'outline'}
+              onClick={() => setFilterCatId(String(cat.id))}
+            >
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
+              {cat.name}
+            </Button>
+          ))}
+        </div>
+
+        <Card>
+          <CardContent className="p-4 space-y-4">
+            <Input
+              className="max-w-sm"
+              placeholder="Cari nama relasi, PIC, nomor HP, alamat..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nama &amp; Kategori</TableHead>
+                  <TableHead>Kontak &amp; PIC</TableHead>
+                  <TableHead>Alamat &amp; Maps</TableHead>
+                  <TableHead className="text-center">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {contacts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-28 text-center text-muted-foreground">
+                      Belum ada data relasi / pelanggan.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  contacts.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell>
+                        <div className="font-bold">{c.name}</div>
+                        <Badge
+                          variant="outline"
+                          className="mt-1"
+                          style={{ borderColor: c.category_color, color: c.category_color }}
+                        >
+                          {c.category_name}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        <div className="font-semibold">{c.phone}</div>
+                        {c.pic_name && <div className="text-muted-foreground">PIC: {c.pic_name}</div>}
+                        {c.email && <div className="text-muted-foreground">{c.email}</div>}
+                      </TableCell>
+                      <TableCell className="text-xs max-w-md">
+                        <div>{c.address}</div>
+                        {(c.maps_url || c.latitude) && (
+                          <a
+                            href={c.maps_url || `https://maps.google.com/?q=${c.latitude},${c.longitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                          >
+                            <MapPin className="h-3.5 w-3.5" />
+                            Buka di Google Maps
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="inline-flex gap-1">
+                          <Button size="icon" variant="ghost" onClick={() => openEdit(c)}>
+                            <Edit3 className="h-4 w-4" />
+                          </Button>
+                          <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteContact(c)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Contact Form Modal + Leaflet Map */}
+      <Dialog open={showContactModal} onOpenChange={setShowContactModal}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingId ? 'Edit Data Relasi' : 'Tambah Relasi Baru'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveContact} className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Kategori *</Label>
+                <select
+                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                  value={form.category_id}
+                  onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+                  required
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Nama Perusahaan / Perorangan *</Label>
+                <Input
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Nama PIC</Label>
+                <Input value={form.pic_name} onChange={(e) => setForm({ ...form, pic_name: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>No. HP / WA *</Label>
+                <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Email</Label>
+                <Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Alamat Lengkap *</Label>
+              <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required />
+            </div>
+
+            <div className="rounded-xl border bg-muted/20 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Pin Lokasi Peta &amp; Link Google Maps</Label>
+                <Button type="button" size="sm" variant="outline" onClick={detectGps}>
+                  <Crosshair className="h-3.5 w-3.5" />
+                  Gunakan GPS Saat Ini
+                </Button>
+              </div>
+              <Input
+                placeholder="Tempel link Google Maps (koordinat diekstrak otomatis)"
+                value={form.maps_url}
+                onChange={(e) => handleMapsUrlPaste(e.target.value)}
+              />
+              <div ref={mapContainerRef} className="h-52 w-full rounded-xl border overflow-hidden z-0" />
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  placeholder="Latitude"
+                  value={form.latitude}
+                  onChange={(e) => setForm({ ...form, latitude: e.target.value })}
+                />
+                <Input
+                  placeholder="Longitude"
+                  value={form.longitude}
+                  onChange={(e) => setForm({ ...form, longitude: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setShowContactModal(false)}>Batal</Button>
+              <Button type="submit">Simpan Relasi</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Categories Modal */}
+      <Dialog open={showCatModal} onOpenChange={setShowCatModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Kelola Kategori Relasi</DialogTitle></DialogHeader>
+          <form onSubmit={saveCategory} className="space-y-3">
+            <div className="grid grid-cols-4 gap-2">
+              <div className="col-span-3 space-y-1">
+                <Label>Nama Kategori Baru</Label>
+                <Input
+                  placeholder="Contoh: Kontraktor / Proyek"
+                  value={catForm.name}
+                  onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Warna</Label>
+                <Input
+                  type="color"
+                  className="h-10 p-1"
+                  value={catForm.color}
+                  onChange={(e) => setCatForm({ ...catForm, color: e.target.value })}
+                />
+              </div>
+            </div>
+            <Button type="submit" className="w-full">Tambah Kategori</Button>
+          </form>
+          <div className="space-y-2 pt-2">
+            {categories.map((cat) => (
+              <div key={cat.id} className="flex items-center justify-between rounded-xl border p-2.5 text-sm">
+                <div className="flex items-center gap-2 font-semibold">
+                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: cat.color }} />
+                  {cat.name}
+                </div>
+                {cat.is_default ? (
+                  <Badge variant="secondary">Bawaan</Badge>
+                ) : (
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deleteCategory(cat)}>
+                    Hapus
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </ProtectedPage>
+  );
+}

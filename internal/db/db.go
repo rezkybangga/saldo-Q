@@ -25,8 +25,8 @@ var initPG string
 //go:embed migrations/001_init_mysql.sql
 var initMySQL string
 
-const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat","assets"]`
-const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","assets","structural","users","settings"]`
+const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat","assets","stock","fleet"]`
+const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","assets","stock","fleet","structural","users","settings"]`
 
 type Store struct {
 	Conn       *sql.DB
@@ -146,6 +146,47 @@ func ensureMigrations(s *Store) error {
 		platePhotoDef = "MEDIUMTEXT"
 	}
 	if err := ensureColumn(s, "company_assets", "plate_photo", platePhotoDef); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "company_assets", "dispatch_status", "VARCHAR(30) NOT NULL DEFAULT 'STANDBY'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "company_assets", "current_driver_id", "BIGINT"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "company_assets", "current_driver_name", "VARCHAR(191) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "company_assets", "current_destination", "VARCHAR(255) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "company_assets", "current_cargo", "VARCHAR(255) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "company_assets", "last_dispatch_at", "VARCHAR(40) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "structural_members", "duty_status", "VARCHAR(30) NOT NULL DEFAULT 'STANDBY'"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "structural_members", "current_vehicle_id", "BIGINT"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "structural_members", "current_vehicle_plate", "VARCHAR(60) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "structural_members", "current_destination", "VARCHAR(255) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "document_items", "stock_item_id", "BIGINT"); err != nil {
+		return err
+	}
+	receiptDef := "TEXT NOT NULL DEFAULT ''"
+	if s.IsMySQL {
+		receiptDef = "MEDIUMTEXT"
+		_, _ = s.Conn.Exec(`ALTER TABLE users MODIFY COLUMN avatar_url MEDIUMTEXT`)
+	}
+	if err := ensureColumn(s, "accounting_transactions", "receipt_image", receiptDef); err != nil {
 		return err
 	}
 	// Normalize legacy 'admin' role to 'administrator'

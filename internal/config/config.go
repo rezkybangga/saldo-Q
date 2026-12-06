@@ -26,7 +26,7 @@ func Load() Config {
 
 	isVercel := os.Getenv("VERCEL") == "1" || os.Getenv("VERCEL_ENV") != ""
 
-	defaultFrontend := "http://localhost:5173"
+	defaultFrontend := "http://localhost:3000"
 	if isVercel {
 		if vercelURL := strings.TrimSpace(os.Getenv("VERCEL_URL")); vercelURL != "" {
 			defaultFrontend = "https://" + vercelURL

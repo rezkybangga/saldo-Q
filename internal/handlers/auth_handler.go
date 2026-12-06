@@ -23,6 +23,8 @@ var allMenuIDs = []string{
 	"gallery",
 	"esurat",
 	"assets",
+	"stock",
+	"fleet",
 	"structural",
 	"users",
 	"settings",
@@ -30,7 +32,7 @@ var allMenuIDs = []string{
 
 func isAdminRole(role string) bool {
 	r := strings.ToLower(strings.TrimSpace(role))
-	return r == "administrator" || r == "admin"
+	return r == "administrator" || r == "admin" || r == "superadmin"
 }
 
 func normalizeRole(role string) string {

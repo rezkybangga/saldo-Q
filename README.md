@@ -1,6 +1,6 @@
 # Saldo-Q
 
-Aplikasi manajemen bisnis, akuntansi, relasi & peta lokasi, dokumen transaksi, gallery bukti pengerjaan, dan e-Surat berbasis **Golang**, **Svelte**, dan **SQL** (SQLite lokal & PostgreSQL untuk Vercel/Cloud).
+Aplikasi manajemen bisnis, akuntansi, stok material stone crusher & timbangan, monitoring armada truk & driver, relasi & peta lokasi, dokumen transaksi, gallery bukti pengerjaan, dan e-Surat berbasis **Golang**, **Next.js 14 (React 18 + Tailwind CSS + shadcn/ui)**, dan **SQL** (SQLite lokal & PostgreSQL/MySQL untuk Vercel/Cloud).
 
 ## Fitur Utama
 
@@ -47,7 +47,7 @@ npm install
 npm run dev
 ```
 
-Buka **`http://localhost:5173`** di browser. (Atau jalankan `.\run-dev.ps1`).
+Buka **`http://localhost:3000`** di browser. (Atau jalankan `.\run-dev.ps1`).
 
 ---
 

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -23,7 +24,10 @@ func (a *App) ListAssets(w http.ResponseWriter, r *http.Request) {
 	query := `
 		SELECT id, asset_code, name, category, specifications, quantity, unit_value, total_value,
 		       purchase_date, condition_status, location, completeness_notes, item_photo,
-		       COALESCE(plate_number, ''), COALESCE(plate_photo, ''), created_at, updated_at
+		       COALESCE(plate_number, ''), COALESCE(plate_photo, ''),
+		       COALESCE(dispatch_status, 'STANDBY'), current_driver_id, COALESCE(current_driver_name, ''),
+		       COALESCE(current_destination, ''), COALESCE(current_cargo, ''), COALESCE(last_dispatch_at, ''),
+		       created_at, updated_at
 		FROM company_assets
 		WHERE 1=1
 	`
@@ -49,14 +53,22 @@ func (a *App) ListAssets(w http.ResponseWriter, r *http.Request) {
 	assets := []models.CompanyAsset{}
 	for rows.Next() {
 		var it models.CompanyAsset
+		var drvID sql.NullInt64
 		if err := rows.Scan(
 			&it.ID, &it.AssetCode, &it.Name, &it.Category, &it.Specifications,
 			&it.Quantity, &it.UnitValue, &it.TotalValue, &it.PurchaseDate,
 			&it.ConditionStatus, &it.Location, &it.CompletenessNotes, &it.ItemPhoto,
-			&it.PlateNumber, &it.PlatePhoto, &it.CreatedAt, &it.UpdatedAt,
+			&it.PlateNumber, &it.PlatePhoto,
+			&it.DispatchStatus, &drvID, &it.CurrentDriverName,
+			&it.CurrentDestination, &it.CurrentCargo, &it.LastDispatchAt,
+			&it.CreatedAt, &it.UpdatedAt,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal membaca data aset perusahaan")
 			return
+		}
+		if drvID.Valid {
+			v := drvID.Int64
+			it.CurrentDriverID = &v
 		}
 		it.Attachments = a.loadAssetAttachments(it.ID)
 		assets = append(assets, it)
@@ -73,20 +85,31 @@ func (a *App) GetAsset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var it models.CompanyAsset
+	var drvID sql.NullInt64
 	err = a.DB.QueryRow(a.q(`
 		SELECT id, asset_code, name, category, specifications, quantity, unit_value, total_value,
 		       purchase_date, condition_status, location, completeness_notes, item_photo,
-		       COALESCE(plate_number, ''), COALESCE(plate_photo, ''), created_at, updated_at
+		       COALESCE(plate_number, ''), COALESCE(plate_photo, ''),
+		       COALESCE(dispatch_status, 'STANDBY'), current_driver_id, COALESCE(current_driver_name, ''),
+		       COALESCE(current_destination, ''), COALESCE(current_cargo, ''), COALESCE(last_dispatch_at, ''),
+		       created_at, updated_at
 		FROM company_assets WHERE id = ?
 	`), id).Scan(
 		&it.ID, &it.AssetCode, &it.Name, &it.Category, &it.Specifications,
 		&it.Quantity, &it.UnitValue, &it.TotalValue, &it.PurchaseDate,
 		&it.ConditionStatus, &it.Location, &it.CompletenessNotes, &it.ItemPhoto,
-		&it.PlateNumber, &it.PlatePhoto, &it.CreatedAt, &it.UpdatedAt,
+		&it.PlateNumber, &it.PlatePhoto,
+		&it.DispatchStatus, &drvID, &it.CurrentDriverName,
+		&it.CurrentDestination, &it.CurrentCargo, &it.LastDispatchAt,
+		&it.CreatedAt, &it.UpdatedAt,
 	)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "Data aset tidak ditemukan")
 		return
+	}
+	if drvID.Valid {
+		v := drvID.Int64
+		it.CurrentDriverID = &v
 	}
 	it.Attachments = a.loadAssetAttachments(it.ID)
 	writeJSON(w, http.StatusOK, "", it)
