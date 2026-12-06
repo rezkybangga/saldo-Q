@@ -189,8 +189,8 @@ func ensureMigrations(s *Store) error {
 	if err := ensureColumn(s, "accounting_transactions", "receipt_image", receiptDef); err != nil {
 		return err
 	}
-	// Normalize legacy 'admin' role to 'administrator'
-	_, _ = s.Conn.Exec(`UPDATE users SET role = 'administrator' WHERE role = 'admin'`)
+	// Normalize legacy 'admin' / 'superadmin' role to 'administrator'
+	_, _ = s.Conn.Exec(`UPDATE users SET role = 'administrator' WHERE role IN ('admin', 'superadmin')`)
 	return nil
 }
 

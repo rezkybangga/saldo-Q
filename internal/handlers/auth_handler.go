@@ -32,7 +32,7 @@ var allMenuIDs = []string{
 
 func isAdminRole(role string) bool {
 	r := strings.ToLower(strings.TrimSpace(role))
-	return r == "administrator" || r == "admin" || r == "superadmin"
+	return r == "administrator" || r == "admin"
 }
 
 func normalizeRole(role string) string {
@@ -40,7 +40,7 @@ func normalizeRole(role string) string {
 	if r == "" {
 		return "pegawai"
 	}
-	if r == "admin" {
+	if r == "admin" || r == "superadmin" {
 		return "administrator"
 	}
 	return r

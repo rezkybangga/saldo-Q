@@ -124,13 +124,13 @@ export function AppLayout({ children }) {
             </div>
           </div>
 
-          {/* Yellow Superadmin Monitoring Banner */}
+          {/* Yellow Administrator Monitoring Banner */}
           {monitoredUser && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-400/50 bg-amber-100 px-4 py-2 text-xs text-amber-950 dark:bg-amber-950/70 dark:text-amber-100 lg:px-6">
               <div className="flex items-center gap-2 font-semibold">
                 <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
-                  Mode Pemantauan Superadmin: Sedang melihat hak akses akun{' '}
+                  Mode Pemantauan Administrator: Sedang melihat hak akses akun{' '}
                   <strong>{monitoredUser.full_name}</strong> (@{monitoredUser.username} &bull; {monitoredUser.role})
                 </span>
               </div>

@@ -8,7 +8,7 @@ import { LoginScreen } from './LoginScreen';
 import { Card, CardContent } from './ui/card';
 
 export function ProtectedPage({ menuId, children }) {
-  const { user, authChecked, canAccess, isSuperAdmin } = useApp();
+  const { user, authChecked, canAccess } = useApp();
 
   if (!authChecked) {
     return (
@@ -25,7 +25,7 @@ export function ProtectedPage({ menuId, children }) {
     return <LoginScreen />;
   }
 
-  const allowed = menuId === 'superadmin' ? isSuperAdmin : !menuId || canAccess(menuId);
+  const allowed = !menuId || canAccess(menuId);
 
   return (
     <AppLayout>

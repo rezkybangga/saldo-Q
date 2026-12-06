@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, Edit3, Plus, ShieldCheck, Trash2, UserX, X } from 'lucide-react';
+import { Camera, CheckCircle2, Edit3, Eye, Plus, ShieldCheck, Trash2, UserX, X } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
@@ -33,11 +33,10 @@ const ROLE_OPTIONS = [
   { id: 'keuangan', label: 'Keuangan' },
   { id: 'operator', label: 'Operator' },
   { id: 'administrator', label: 'Administrator (Akses Penuh)' },
-  { id: 'superadmin', label: 'Superadmin (Akses Penuh + Monitor)' },
 ];
 
 export default function UsersPage() {
-  const { user: currentUser, refreshAuth } = useApp();
+  const { user: currentUser, refreshAuth, monitoredUser, setMonitoredUser } = useApp();
   const [users, setUsers] = useState([]);
   const [filterTab, setFilterTab] = useState('ALL');
   const [showModal, setShowModal] = useState(false);
@@ -239,7 +238,7 @@ export default function UsersPage() {
     }
   };
 
-  const isAdminRole = (role) => role === 'administrator' || role === 'admin' || role === 'superadmin';
+  const isAdminRole = (role) => role === 'administrator' || role === 'admin';
   const pendingCount = users.filter((u) => u.status === 'PENDING').length;
   const filteredUsers = users.filter((u) => (filterTab === 'ALL' ? true : u.status === filterTab));
 
@@ -363,14 +362,25 @@ export default function UsersPage() {
                             </Button>
                           )}
                           {currentUser?.id !== u.id && (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="text-destructive"
-                              onClick={() => deleteUser(u)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <>
+                              <Button
+                                size="sm"
+                                variant={monitoredUser?.id === u.id ? 'destructive' : 'outline'}
+                                onClick={() => setMonitoredUser(monitoredUser?.id === u.id ? null : u)}
+                                title="Pantau tampilan hak akses menu user ini"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                {monitoredUser?.id === u.id ? 'Stop Pantau' : 'Pantau'}
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="text-destructive"
+                                onClick={() => deleteUser(u)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
                           )}
                         </div>
                       </TableCell>

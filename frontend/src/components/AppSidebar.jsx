@@ -17,7 +17,6 @@ import {
   Network,
   Package,
   Settings,
-  ShieldCheck,
   Truck,
   Users,
   Wallet,
@@ -40,22 +39,19 @@ export const MENU_DEFINITIONS = [
   { id: 'structural', href: '/structural', label: 'Struktural', desc: 'Direktur, Pegawai & Driver', icon: Network, section: 'main' },
   { id: 'users', href: '/users', label: 'Manajemen User', desc: 'Foto, Verifikasi & Akses', icon: Users, section: 'admin', adminOnly: true },
   { id: 'settings', href: '/settings', label: 'Pengaturan', desc: 'Profil Usaha & Kop Surat', icon: Settings, section: 'admin' },
-  { id: 'superadmin', href: '/superadmin', label: 'Panel Superadmin', desc: 'Pantau Akun & Sistem', icon: ShieldCheck, section: 'superadmin', superadminOnly: true },
 ];
 
 export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate }) {
   const pathname = usePathname();
-  const { user, effectiveUser, isAdmin, isSuperAdmin, canAccess, logout } = useApp();
+  const { user, effectiveUser, isAdmin, canAccess, logout } = useApp();
 
   const visibleMenus = MENU_DEFINITIONS.filter((m) => {
-    if (m.superadminOnly) return isSuperAdmin;
     if (m.adminOnly) return isAdmin;
     return canAccess(m.id);
   });
 
   const mainMenus = visibleMenus.filter((m) => m.section === 'main');
   const adminMenus = visibleMenus.filter((m) => m.section === 'admin');
-  const superMenus = visibleMenus.filter((m) => m.section === 'superadmin');
 
   const renderGroup = (title, items) => {
     if (items.length === 0) return null;
@@ -149,8 +145,6 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
         {renderGroup('Menu Utama', mainMenus)}
         {adminMenus.length > 0 && <Separator className="my-2 bg-slate-800" />}
         {renderGroup('Administrasi', adminMenus)}
-        {superMenus.length > 0 && <Separator className="my-2 bg-slate-800" />}
-        {renderGroup('Superadmin', superMenus)}
       </nav>
 
       {/* Footer */}

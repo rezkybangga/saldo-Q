@@ -95,21 +95,15 @@ export function AppProvider({ children }) {
 
   const effectiveUser = monitoredUser || user;
 
-  const isAdmin =
-    user?.role === 'administrator' || user?.role === 'admin' || user?.role === 'superadmin';
-  const isSuperAdmin = user?.role === 'superadmin' || user?.role === 'administrator';
+  const isAdmin = user?.role === 'administrator' || user?.role === 'admin';
 
   const canAccess = useCallback(
     (menuId) => {
       if (!effectiveUser) return false;
-      if (
-        effectiveUser.role === 'administrator' ||
-        effectiveUser.role === 'admin' ||
-        effectiveUser.role === 'superadmin'
-      ) {
+      if (effectiveUser.role === 'administrator' || effectiveUser.role === 'admin') {
         return true;
       }
-      if (menuId === 'users' || menuId === 'superadmin') return false;
+      if (menuId === 'users') return false;
       return Array.isArray(effectiveUser.allowed_menus) && effectiveUser.allowed_menus.includes(menuId);
     },
     [effectiveUser]
@@ -134,7 +128,6 @@ export function AppProvider({ children }) {
         loadSettings,
         logout,
         isAdmin,
-        isSuperAdmin,
         canAccess,
         monitoredUser,
         setMonitoredUser,
