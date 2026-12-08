@@ -87,34 +87,62 @@ func defaultTaxCategory(txType, description string) string {
 	return "OPERASIONAL"
 }
 
+func buildDateRangeFilter(col, month, startDate, endDate string) (string, []any, string, string) {
+	startDate = strings.TrimSpace(startDate)
+	endDate = strings.TrimSpace(endDate)
+	month = strings.TrimSpace(month)
+
+	if startDate != "" || endDate != "" {
+		var conds []string
+		var args []any
+		if startDate != "" {
+			conds = append(conds, col+" >= ?")
+			args = append(args, startDate)
+		}
+		if endDate != "" {
+			conds = append(conds, col+" <= ?")
+			args = append(args, endDate)
+		}
+		label := startDate + " s/d " + endDate
+		if startDate == "" {
+			label = "s/d " + endDate
+		} else if endDate == "" {
+			label = "Mulai " + startDate
+		} else if startDate == endDate {
+			label = startDate
+		}
+		return " AND " + strings.Join(conds, " AND "), args, startDate, label
+	}
+	if month != "" {
+		return " AND " + col + " LIKE ?", []any{month + "-%"}, month + "-01", month
+	}
+	return "", nil, "", "Semua Periode"
+}
+
 func (a *App) AccountingSummary(w http.ResponseWriter, r *http.Request) {
 	month := strings.TrimSpace(r.URL.Query().Get("month"))
+	startDate := strings.TrimSpace(r.URL.Query().Get("start_date"))
+	endDate := strings.TrimSpace(r.URL.Query().Get("end_date"))
 	var summary models.AccountingSummary
 
-	if month != "" {
-		likePattern := month + "-%"
-		startDate := month + "-01"
-		var priorBalance, monthOpening float64
+	condSQL, condArgs, carryBefore, _ := buildDateRangeFilter("tx_date", month, startDate, endDate)
+	var priorBalance, periodOpening float64
+	if carryBefore != "" {
 		_ = a.DB.QueryRow(a.q(`
 			SELECT COALESCE(SUM(
 				CASE WHEN tx_type IN ('OPENING_BALANCE', 'INCOME') THEN amount
 				     WHEN tx_type = 'EXPENSE' THEN -amount
 				     ELSE 0 END
 			), 0)
-			FROM accounting_transactions WHERE tx_date < ?`), startDate).Scan(&priorBalance)
-		_ = a.DB.QueryRow(a.q(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_date LIKE ? AND tx_type = 'OPENING_BALANCE'`), likePattern).Scan(&monthOpening)
-		_ = a.DB.QueryRow(a.q(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_date LIKE ? AND tx_type = 'INCOME'`), likePattern).Scan(&summary.TotalIncome)
-		_ = a.DB.QueryRow(a.q(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_date LIKE ? AND tx_type = 'EXPENSE'`), likePattern).Scan(&summary.TotalExpense)
-		summary.OpeningBalance = priorBalance + monthOpening
-		summary.NetProfit = summary.TotalIncome - summary.TotalExpense
-		summary.CashBalance = summary.OpeningBalance + summary.TotalIncome - summary.TotalExpense
-	} else {
-		_ = a.DB.QueryRow(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_type = 'OPENING_BALANCE'`).Scan(&summary.OpeningBalance)
-		_ = a.DB.QueryRow(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_type = 'INCOME'`).Scan(&summary.TotalIncome)
-		_ = a.DB.QueryRow(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_type = 'EXPENSE'`).Scan(&summary.TotalExpense)
-		summary.NetProfit = summary.TotalIncome - summary.TotalExpense
-		summary.CashBalance = summary.OpeningBalance + summary.TotalIncome - summary.TotalExpense
+			FROM accounting_transactions
+			WHERE tx_date < ? AND tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE')`), carryBefore).Scan(&priorBalance)
 	}
+	_ = a.DB.QueryRow(a.q(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_type = 'OPENING_BALANCE'`+condSQL), condArgs...).Scan(&periodOpening)
+	_ = a.DB.QueryRow(a.q(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_type = 'INCOME'`+condSQL), condArgs...).Scan(&summary.TotalIncome)
+	_ = a.DB.QueryRow(a.q(`SELECT COALESCE(SUM(amount), 0) FROM accounting_transactions WHERE tx_type = 'EXPENSE'`+condSQL), condArgs...).Scan(&summary.TotalExpense)
+	summary.OpeningBalance = priorBalance + periodOpening
+	summary.NetProfit = summary.TotalIncome - summary.TotalExpense
+	summary.CashBalance = summary.OpeningBalance + summary.TotalIncome - summary.TotalExpense
 
 	_ = a.DB.QueryRow(`
 		SELECT COALESCE(SUM(total), 0) FROM documents
@@ -169,27 +197,20 @@ func (a *App) AccountingSummary(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) ListAccounts(w http.ResponseWriter, r *http.Request) {
 	month := strings.TrimSpace(r.URL.Query().Get("month"))
+	startDate := strings.TrimSpace(r.URL.Query().Get("start_date"))
+	endDate := strings.TrimSpace(r.URL.Query().Get("end_date"))
 
-	var rows *sql.Rows
-	var err error
-	if month != "" {
-		likePattern := month + "-%"
-		rows, err = a.DB.Query(a.q(`
-			SELECT a.id, a.code, a.name, a.type, a.description, a.is_active, a.created_at,
-			       COALESCE((SELECT SUM(amount) FROM accounting_transactions WHERE debit_account_id = a.id AND tx_date LIKE ?), 0) AS debit_total,
-			       COALESCE((SELECT SUM(amount) FROM accounting_transactions WHERE credit_account_id = a.id AND tx_date LIKE ?), 0) AS credit_total
-			FROM accounts a
-			ORDER BY a.code ASC
-		`), likePattern, likePattern)
-	} else {
-		rows, err = a.DB.Query(`
-			SELECT a.id, a.code, a.name, a.type, a.description, a.is_active, a.created_at,
-			       COALESCE((SELECT SUM(amount) FROM accounting_transactions WHERE debit_account_id = a.id), 0) AS debit_total,
-			       COALESCE((SELECT SUM(amount) FROM accounting_transactions WHERE credit_account_id = a.id), 0) AS credit_total
-			FROM accounts a
-			ORDER BY a.code ASC
-		`)
-	}
+	condSQL, condArgs, _, _ := buildDateRangeFilter("tx_date", month, startDate, endDate)
+	allArgs := append([]any{}, condArgs...)
+	allArgs = append(allArgs, condArgs...)
+
+	rows, err := a.DB.Query(a.q(`
+		SELECT a.id, a.code, a.name, a.type, a.description, a.is_active, a.created_at,
+		       COALESCE((SELECT SUM(amount) FROM accounting_transactions WHERE debit_account_id = a.id`+condSQL+`), 0) AS debit_total,
+		       COALESCE((SELECT SUM(amount) FROM accounting_transactions WHERE credit_account_id = a.id`+condSQL+`), 0) AS credit_total
+		FROM accounts a
+		ORDER BY a.code ASC
+	`), allArgs...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal mengambil daftar akun perkiraan")
 		return
@@ -280,6 +301,8 @@ func (a *App) ListTransactions(w http.ResponseWriter, r *http.Request) {
 	txType := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("tx_type")))
 	taxCategory := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("tax_category")))
 	month := strings.TrimSpace(r.URL.Query().Get("month"))
+	startDate := strings.TrimSpace(r.URL.Query().Get("start_date"))
+	endDate := strings.TrimSpace(r.URL.Query().Get("end_date"))
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 
 	var running float64
@@ -296,8 +319,8 @@ func (a *App) ListTransactions(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN contacts c ON c.id = t.contact_id
 		WHERE t.tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE')
 	`
-	args := []any{}
-	if month != "" {
+	condSQL, condArgs, carryBefore, _ := buildDateRangeFilter("t.tx_date", month, startDate, endDate)
+	if carryBefore != "" {
 		_ = a.DB.QueryRow(a.q(`
 			SELECT COALESCE(SUM(
 				CASE WHEN tx_type IN ('OPENING_BALANCE', 'INCOME') THEN amount
@@ -305,14 +328,11 @@ func (a *App) ListTransactions(w http.ResponseWriter, r *http.Request) {
 				     ELSE 0 END
 			), 0)
 			FROM accounting_transactions WHERE tx_date < ? AND tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE')`),
-			month+"-01").Scan(&running)
-
-		query += ` AND t.tx_date LIKE ?`
-		args = append(args, month+"-%")
+			carryBefore).Scan(&running)
 	}
-	query += ` ORDER BY t.tx_date ASC, t.id ASC`
+	query += condSQL + ` ORDER BY t.tx_date ASC, t.id ASC`
 
-	rows, err := a.DB.Query(a.q(query), args...)
+	rows, err := a.DB.Query(a.q(query), condArgs...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal mengambil transaksi akuntansi")
 		return
@@ -601,29 +621,33 @@ func (a *App) ImportTransactions(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) GetMonthlyTaxReport(w http.ResponseWriter, r *http.Request) {
 	month := strings.TrimSpace(r.URL.Query().Get("month"))
-	if month == "" {
+	startDate := strings.TrimSpace(r.URL.Query().Get("start_date"))
+	endDate := strings.TrimSpace(r.URL.Query().Get("end_date"))
+	allMode := strings.TrimSpace(r.URL.Query().Get("all"))
+	if month == "" && startDate == "" && endDate == "" && allMode == "" {
 		month = "2026-08"
 	}
 
-	likePattern := month + "-%"
-	startDate := month + "-01"
+	condSQL, condArgs, carryBefore, periodLabel := buildDateRangeFilter("tx_date", month, startDate, endDate)
 
 	var carryForward float64
-	_ = a.DB.QueryRow(a.q(`
-		SELECT COALESCE(SUM(
-			CASE WHEN tx_type IN ('OPENING_BALANCE', 'INCOME') THEN amount
-			     WHEN tx_type = 'EXPENSE' THEN -amount
-			     ELSE 0 END
-		), 0)
-		FROM accounting_transactions WHERE tx_date < ? AND tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE')`),
-		startDate).Scan(&carryForward)
+	if carryBefore != "" {
+		_ = a.DB.QueryRow(a.q(`
+			SELECT COALESCE(SUM(
+				CASE WHEN tx_type IN ('OPENING_BALANCE', 'INCOME') THEN amount
+				     WHEN tx_type = 'EXPENSE' THEN -amount
+				     ELSE 0 END
+			), 0)
+			FROM accounting_transactions WHERE tx_date < ? AND tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE')`),
+			carryBefore).Scan(&carryForward)
+	}
 
 	rows, err := a.DB.Query(a.q(`
 		SELECT tx_date, tx_type, amount, description, COALESCE(qty_text, ''), COALESCE(unit_price_text, ''), COALESCE(tax_category, '')
 		FROM accounting_transactions
-		WHERE tx_date LIKE ? AND tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE')
+		WHERE tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE')`+condSQL+`
 		ORDER BY tx_date ASC, id ASC
-	`), likePattern)
+	`), condArgs...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyusun laporan pajak bulanan")
 		return
@@ -753,7 +777,9 @@ func (a *App) GetMonthlyTaxReport(w http.ResponseWriter, r *http.Request) {
 	closingBalance := openingTotal + netProfit
 
 	writeJSON(w, http.StatusOK, "", map[string]any{
-		"month":              month,
+		"month":              periodLabel,
+		"start_date":         startDate,
+		"end_date":           endDate,
 		"tx_count":           txCount,
 		"income_count":       incCount,
 		"expense_count":      expCount,

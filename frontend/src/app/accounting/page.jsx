@@ -118,7 +118,10 @@ function parseTableTextToRows(text, defaultMonth = '2026-08') {
 export default function AccountingPage() {
   const { txRefreshCounter, companySettings } = useApp();
   const [tab, setTab] = useState('transactions');
+  const [filterMode, setFilterMode] = useState('month'); // 'month' | 'range' | 'all'
   const [selectedMonth, setSelectedMonth] = useState('2026-08');
+  const [startDate, setStartDate] = useState('2026-08-01');
+  const [endDate, setEndDate] = useState('2026-08-31');
   const [transactions, setTransactions] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [summary, setSummary] = useState({
@@ -150,20 +153,56 @@ export default function AccountingPage() {
   const [accForm, setAccForm] = useState({ code: '', name: '', type: 'EXPENSE', description: '' });
   const [taxGuideOpen, setTaxGuideOpen] = useState(false);
 
+  const activePeriodLabel =
+    filterMode === 'range'
+      ? startDate && endDate
+        ? startDate === endDate
+          ? startDate
+          : `${startDate} s/d ${endDate}`
+        : startDate
+        ? `Mulai ${startDate}`
+        : endDate
+        ? `s/d ${endDate}`
+        : 'Semua Periode'
+      : filterMode === 'month' && selectedMonth
+      ? selectedMonth
+      : 'Semua Periode';
+
+  const activePeriodSlug =
+    filterMode === 'range'
+      ? `${startDate || 'awal'}_sd_${endDate || 'akhir'}`
+      : filterMode === 'month' && selectedMonth
+      ? selectedMonth
+      : 'semua';
+
   const loadAll = useCallback(async () => {
     try {
-      const mParam = selectedMonth ? `month=${encodeURIComponent(selectedMonth)}` : '';
-      const txParams = new URLSearchParams();
-      if (selectedMonth) txParams.set('month', selectedMonth);
+      const periodParams = new URLSearchParams();
+      if (filterMode === 'range') {
+        if (startDate) periodParams.set('start_date', startDate);
+        if (endDate) periodParams.set('end_date', endDate);
+      } else if (filterMode === 'month' && selectedMonth) {
+        periodParams.set('month', selectedMonth);
+      }
+      const periodQS = periodParams.toString();
+
+      const txParams = new URLSearchParams(periodParams);
       if (filterType) txParams.set('tx_type', filterType);
       if (filterTaxCat) txParams.set('tax_category', filterTaxCat);
       if (search) txParams.set('q', search);
 
+      const taxParams = new URLSearchParams(periodParams);
+      if (filterMode === 'all') {
+        taxParams.set('all', '1');
+      } else if (!periodQS) {
+        taxParams.set('month', '2026-08');
+      }
+
       const [sumData, accData, txData, taxData] = await Promise.all([
-        apiFetch(`/api/accounting/summary${mParam ? '?' + mParam : ''}`),
-        apiFetch(`/api/accounts${mParam ? '?' + mParam : ''}`),
+        apiFetch(`/api/accounting/summary${periodQS ? '?' + periodQS : ''}`),
+        apiFetch(`/api/accounts${periodQS ? '?' + periodQS : ''}`),
         apiFetch(`/api/transactions?${txParams.toString()}`),
-        apiFetch(`/api/accounting/tax-report?month=${encodeURIComponent(selectedMonth || '2026-08')}`),
+        apiFetch(`/api/accounting/tax-report?${taxParams.toString()}`),
       ]);
       if (sumData) setSummary(sumData);
       setAccounts(accData || []);
@@ -172,7 +211,7 @@ export default function AccountingPage() {
     } catch {
       // handled
     }
-  }, [selectedMonth, filterType, filterTaxCat, search]);
+  }, [filterMode, selectedMonth, startDate, endDate, filterType, filterTaxCat, search]);
 
   useEffect(() => {
     loadAll();
@@ -230,7 +269,10 @@ export default function AccountingPage() {
       });
       setImportModalOpen(false);
       setImportText('');
-      if (importMonth) setSelectedMonth(importMonth);
+      if (importMonth) {
+        setFilterMode('month');
+        setSelectedMonth(importMonth);
+      }
       await loadAll();
     } catch {
       // handled
@@ -292,7 +334,7 @@ export default function AccountingPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `laporan-pajak-akuntansi-${selectedMonth || 'semua'}.csv`;
+    a.download = `laporan-pajak-akuntansi-${activePeriodSlug}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     notifyAlert('success', 'File CSV laporan bulanan berhasil diunduh!', 'Ekspor CSV');
@@ -376,7 +418,7 @@ export default function AccountingPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `spt-laporan-pajak-${taxReport.month || selectedMonth || '2026-08'}.csv`;
+    a.download = `spt-laporan-pajak-${activePeriodSlug}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     notifyAlert('success', 'File CSV SPT Laporan Pajak Bulanan siap diserahkan ke petugas pajak!', 'Ekspor CSV Pajak');
@@ -413,7 +455,7 @@ export default function AccountingPage() {
 
     const lines = [
       companySettings.company_name || 'CV. TELAGA ARTA BARAKA',
-      `LAPORAN KEUANGAN & PAJAK PERIODE ${selectedMonth || 'SEMUA'}`,
+      `LAPORAN KEUANGAN & PAJAK PERIODE ${activePeriodLabel}`,
       '',
       sep,
       '| ' + hdr.map((h, i) => h.padStart(Math.floor((widths[i] + h.length) / 2)).padEnd(widths[i])).join(' | ') + ' |',
@@ -427,14 +469,14 @@ export default function AccountingPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `laporan-kas-${selectedMonth || 'semua'}.txt`;
+    a.download = `laporan-kas-${activePeriodSlug}.txt`;
     a.click();
     URL.revokeObjectURL(url);
     notifyAlert('success', 'File TXT perkolom rapi berhasil diunduh!', 'Ekspor TXT');
   };
 
   const exportTaxFormulaTXT = () => {
-    const period = taxReport?.month || selectedMonth || '2026-08';
+    const period = taxReport?.month || activePeriodLabel;
     const omzet = taxReport?.total_income || 0;
     const biaya = taxReport?.total_expense || 0;
     const laba = taxReport?.net_profit || 0;
@@ -494,7 +536,7 @@ export default function AccountingPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `panduan-rumus-pajak-${period}.txt`;
+    a.download = `panduan-rumus-pajak-${activePeriodSlug}.txt`;
     a.click();
     URL.revokeObjectURL(url);
     notifyAlert('success', 'Catatan panduan & rumus pajak berhasil diunduh (.TXT)!', 'Rumus Pajak');
@@ -561,38 +603,170 @@ export default function AccountingPage() {
           </div>
         </div>
 
-        {/* Period Filter Bar */}
+        {/* Period Filter Bar (Bulan / Rentang Tanggal / Semua) */}
         <Card className="no-print">
-          <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                <Calendar className="h-4 w-4 text-primary" />
-                Periode Bulan:
+          <CardContent className="p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground mr-1">
+                  <Calendar className="h-4 w-4 text-primary" />
+                  Filter Periode:
+                </div>
+                <div className="inline-flex rounded-xl border bg-muted/40 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('month')}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      filterMode === 'month'
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Per Bulan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('range')}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      filterMode === 'range'
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Periode Tanggal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode('all')}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      filterMode === 'all'
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Semua Periode
+                  </button>
+                </div>
               </div>
-              <Input
-                type="month"
-                className="w-44 h-9"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-              />
-              <Button
-                size="sm"
-                variant={selectedMonth === '2026-08' ? 'default' : 'outline'}
-                onClick={() => setSelectedMonth('2026-08')}
-              >
-                Agustus 2026
-              </Button>
-              <Button
-                size="sm"
-                variant={selectedMonth === '' ? 'default' : 'outline'}
-                onClick={() => setSelectedMonth('')}
-              >
-                Semua Periode
-              </Button>
+              <div className="text-xs font-semibold text-muted-foreground tabular-nums">
+                Periode aktif: <strong className="text-foreground">{activePeriodLabel}</strong> &bull;{' '}
+                {transactions.length} baris transaksi
+              </div>
             </div>
-            <div className="text-xs font-semibold text-muted-foreground tabular-nums">
-              Menampilkan {transactions.length} baris transaksi
-            </div>
+
+            {filterMode === 'month' && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
+                <span className="text-xs font-semibold text-muted-foreground">Pilih Bulan:</span>
+                <Input
+                  type="month"
+                  className="w-44 h-9"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                />
+                <Button
+                  size="sm"
+                  variant={selectedMonth === '2026-08' ? 'default' : 'outline'}
+                  onClick={() => setSelectedMonth('2026-08')}
+                >
+                  Agustus 2026
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelectedMonth(todayISO().slice(0, 7))}
+                >
+                  Bulan Ini
+                </Button>
+              </div>
+            )}
+
+            {filterMode === 'range' && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
+                <span className="text-xs font-semibold text-muted-foreground">Dari:</span>
+                <Input
+                  type="date"
+                  className="w-40 h-9"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+                <span className="text-xs font-semibold text-muted-foreground">s/d</span>
+                <Input
+                  type="date"
+                  className="w-40 h-9"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+                <div className="flex flex-wrap items-center gap-1.5 ml-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setStartDate('2026-08-01');
+                      setEndDate('2026-08-07');
+                    }}
+                  >
+                    1–7 Agu
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setStartDate('2026-08-08');
+                      setEndDate('2026-08-15');
+                    }}
+                  >
+                    8–15 Agu
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setStartDate('2026-08-16');
+                      setEndDate('2026-08-23');
+                    }}
+                  >
+                    16–23 Agu
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setStartDate('2026-08-24');
+                      setEndDate('2026-08-31');
+                    }}
+                  >
+                    24–31 Agu
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setStartDate('2026-08-01');
+                      setEndDate('2026-08-31');
+                    }}
+                  >
+                    Full Agu 2026
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      const d = todayISO();
+                      setStartDate(d);
+                      setEndDate(d);
+                    }}
+                  >
+                    Hari Ini
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -1113,7 +1287,7 @@ export default function AccountingPage() {
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <div>
                   <CardTitle className="text-base">Daftar Akun Perkiraan (Chart of Accounts)</CardTitle>
-                  <CardDescription>Saldo per akun untuk periode {selectedMonth || 'Keseluruhan'}</CardDescription>
+                  <CardDescription>Saldo per akun untuk periode {activePeriodLabel}</CardDescription>
                 </div>
                 <Button size="sm" onClick={() => setAccModalOpen(true)}>
                   <Plus className="h-4 w-4" />
@@ -1202,7 +1376,7 @@ export default function AccountingPage() {
                 <CardContent className="flex items-center justify-between p-5">
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      Laba / Rugi Bersih Periode {selectedMonth || 'Keseluruhan'}
+                      Laba / Rugi Bersih Periode {activePeriodLabel}
                     </div>
                     <div className="text-xs text-muted-foreground">Total Pendapatan dikurangi Total Beban</div>
                   </div>
@@ -1224,7 +1398,11 @@ export default function AccountingPage() {
           if (!v) setEditingTx(null);
         }}
         defaultType={txModalType}
-        defaultMonth={selectedMonth || '2026-08'}
+        defaultMonth={
+          filterMode === 'range' && startDate
+            ? startDate.slice(0, 7)
+            : selectedMonth || '2026-08'
+        }
         editTx={editingTx}
         onSaved={loadAll}
       />
