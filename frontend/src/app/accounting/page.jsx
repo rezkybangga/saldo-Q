@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BookOpen,
+  Calculator,
   Calendar,
   Download,
   Edit3,
@@ -146,6 +148,7 @@ export default function AccountingPage() {
 
   const [accModalOpen, setAccModalOpen] = useState(false);
   const [accForm, setAccForm] = useState({ code: '', name: '', type: 'EXPENSE', description: '' });
+  const [taxGuideOpen, setTaxGuideOpen] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -430,6 +433,73 @@ export default function AccountingPage() {
     notifyAlert('success', 'File TXT perkolom rapi berhasil diunduh!', 'Ekspor TXT');
   };
 
+  const exportTaxFormulaTXT = () => {
+    const period = taxReport?.month || selectedMonth || '2026-08';
+    const omzet = taxReport?.total_income || 0;
+    const biaya = taxReport?.total_expense || 0;
+    const laba = taxReport?.net_profit || 0;
+    const pphFinal = Math.round(taxReport?.pph_final_05 || 0);
+    const pph21Base = taxReport?.pph21_base || 0;
+    const pph23Base = taxReport?.pph23_base || 0;
+    const pph23Est2 = Math.round(pph23Base * 0.02);
+    const pph23Est4 = Math.round(pph23Base * 0.04);
+    const ppn11 = Math.round(taxReport?.ppn_11 || 0);
+    const pphBadan11 = Math.max(0, Math.round(laba * 0.11));
+
+    const lines = [
+      `PANDUAN & RUMUS PERHITUNGAN PAJAK BULANAN`,
+      `Perusahaan : ${companySettings.company_name || 'CV. TELAGA ARTA BARAKA'}`,
+      `NPWP       : ${companySettings.npwp || '-'}`,
+      `Periode    : ${period}`,
+      `====================================================================`,
+      ``,
+      `1. PAJAK OMZET — PPh FINAL UMKM 0,5% (PP 55/2022)`,
+      `   Tarif        : 0,5% dari Peredaran Bruto / Total Pemasukan (omzet <= Rp4,8 M/tahun)`,
+      `   Rumus        : PPh Final = 0,5% x Total Pemasukan`,
+      `   Kode Billing : 411128-420 | Batas Setor: Tanggal 15 bulan berikutnya`,
+      `   Simulasi     : 0,5% x ${formatRupiah(omzet)} = ${formatRupiah(pphFinal)}`,
+      `   Catatan      : Saldo Awal (OPENING_BALANCE) BUKAN objek pajak omzet.`,
+      ``,
+      `2. PAJAK JASA — PPh PASAL 23 (Jasa Perbaikan, Pemasangan, Teknik, Sewa Alat)`,
+      `   Tarif        : 2% (jika penyedia jasa punya NPWP) | 4% (jika tanpa NPWP)`,
+      `   Rumus        : PPh 23 = 2% x Nilai Bruto Jasa (atau 4% tanpa NPWP)`,
+      `   Kode Billing : 411124-104 | Setor: Tgl 10 | Lapor SPT Unifikasi: Tgl 20`,
+      `   Simulasi     : Dasar Jasa = ${formatRupiah(pph23Base)} -> 2% = ${formatRupiah(pph23Est2)} (4% = ${formatRupiah(pph23Est4)})`,
+      ``,
+      `3. PAJAK GAJI, UPAH & ONGKOS SOPIR — PPh PASAL 21 (PP 58/2023 - TER)`,
+      `   Tarif Tetap  : Tarif Efektif Rata-rata (TER) 0% - 34% sesuai kategori PTKP (A/B/C)`,
+      `   Tarif Harian : <= Rp450.000/hari = 0% | > Rp450.000 s/d Rp2.500.000/hari = 0,5% x Bruto`,
+      `   Kode Billing : 411121-100 | Setor: Tgl 10 | Lapor SPT Masa: Tgl 20`,
+      `   Simulasi     : Total Objek PPh 21 Periode Ini = ${formatRupiah(pph21Base)}`,
+      ``,
+      `4. PAJAK PERTAMBAHAN NILAI — PPN 11% (KHUSUS JIKA SUDAH PKP)`,
+      `   Tarif        : 11% dari Dasar Pengenaan Pajak (DPP / Harga Jual)`,
+      `   Rumus        : PPN Keluaran = 11% x Omzet | PPN Kurang Bayar = PPN Keluaran - PPN Masukan`,
+      `   Kode Billing : 411211-100 | Setor & Lapor: Akhir bulan berikutnya`,
+      `   Simulasi     : 11% x ${formatRupiah(omzet)} = ${formatRupiah(ppn11)}`,
+      `   Catatan      : Jika belum PKP, tidak wajib memungut/menyetor PPN.`,
+      ``,
+      `5. PPh BADAN TARIF UMUM (ALTERNATIF JIKA NON-FINAL / OMZET > Rp4,8 M)`,
+      `   Tarif        : 11% (Fasilitas Pasal 31E: 50% x 22%) atau 22% normal atas Laba Bersih Fiskal`,
+      `   Rumus        : Laba Bersih = Pemasukan - Pengeluaran | PPh Badan = 11% x Laba Bersih Fiskal`,
+      `   Simulasi     : Laba ${formatRupiah(laba)} -> Estimasi 11% = ${formatRupiah(pphBadan11)}`,
+      ``,
+      `6. RUMUS BUKU KAS & POS BIAYA`,
+      `   Saldo Akhir  : Saldo Awal + Total Pemasukan - Total Pengeluaran`,
+      `   Total Baris  : QTY x Harga Satuan`,
+      `   Biaya BBM/Material/Operasional (${formatRupiah(biaya - pph21Base - pph23Base)}) menjadi pengurang laba fiskal.`,
+    ];
+
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `panduan-rumus-pajak-${period}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notifyAlert('success', 'Catatan panduan & rumus pajak berhasil diunduh (.TXT)!', 'Rumus Pajak');
+  };
+
   const totalIncome = transactions.filter((t) => t.tx_type === 'INCOME').reduce((s, t) => s + t.amount, 0);
   const totalExpense = transactions.filter((t) => t.tx_type === 'EXPENSE').reduce((s, t) => s + t.amount, 0);
   const closingRunning =
@@ -455,6 +525,15 @@ export default function AccountingPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+              onClick={() => setTaxGuideOpen(true)}
+            >
+              <Calculator className="h-4 w-4" />
+              Rumus &amp; Panduan Pajak
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setImportModalOpen(true)}>
               <Upload className="h-4 w-4" />
               Impor TXT
@@ -747,6 +826,15 @@ export default function AccountingPage() {
                     />
                     Tampilkan Referensi PPN 11% (PKP)
                   </label>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                    onClick={() => setTaxGuideOpen(true)}
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    Rumus Pajak
+                  </Button>
                   <Button size="sm" variant="outline" onClick={exportTaxCSV}>
                     <Download className="h-4 w-4" />
                     CSV Pajak
@@ -1255,6 +1343,243 @@ export default function AccountingPage() {
               className="max-h-[70vh] w-full rounded-xl border object-contain"
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Panduan & Rumus Pajak Modal */}
+      <Dialog open={taxGuideOpen} onOpenChange={setTaxGuideOpen}>
+        <DialogContent className="max-w-3xl max-h-[88vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg">
+              <Calculator className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              Panduan &amp; Rumus Perhitungan Pajak Bulanan (CV / Usaha)
+            </DialogTitle>
+            <DialogDescription>
+              Catatan lengkap tarif, rumus, kode billing (KAP-KJS), jadwal lapor, serta simulasi otomatis dari data
+              periode <strong>{taxReport?.month || selectedMonth || '2026-08'}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 text-sm">
+            {/* 1. Pajak Omzet */}
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-extrabold text-amber-800 dark:text-amber-300">
+                  1. Pajak Omzet — PPh Final UMKM (0,5% — PP 55/2022)
+                </h4>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Kode Billing: 411128-420
+                </Badge>
+              </div>
+              <div className="rounded-lg bg-background/80 border px-3 py-2 font-mono text-xs font-bold">
+                Rumus: PPh Final = 0,5% &times; Total Pemasukan (Peredaran Bruto Bulanan)
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground">
+                <li>
+                  Berlaku untuk CV dengan omzet bruto &le; Rp4,8 Miliar/tahun (masa manfaat 4 tahun pajak untuk CV sesuai
+                  PP 55/2022).
+                </li>
+                <li>
+                  <strong>Saldo Awal</strong> (<code>OPENING_BALANCE</code>) <strong>tidak</strong> dihitung sebagai omzet
+                  pajak.
+                </li>
+                <li>
+                  <strong>Batas Setor:</strong> Maksimal tanggal <strong>15 bulan berikutnya</strong> (sekaligus dianggap
+                  sudah lapor saat NTPN tervalidasi).
+                </li>
+              </ul>
+              {taxReport && (
+                <div className="rounded-lg bg-amber-500/15 px-3 py-2 text-xs font-semibold tabular-nums">
+                  Simulasi Periode {taxReport.month}: 0,5% &times; {formatRupiah(taxReport.total_income)} ={' '}
+                  <span className="font-extrabold text-amber-800 dark:text-amber-300">
+                    {formatRupiah(Math.round(taxReport.pph_final_05 || 0))}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Pajak Jasa */}
+            <div className="rounded-xl border p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-extrabold">2. Pajak Jasa — PPh Pasal 23 (Tarif 2% / 4%)</h4>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Kode Billing: 411124-104
+                </Badge>
+              </div>
+              <div className="rounded-lg bg-muted/60 border px-3 py-2 font-mono text-xs font-bold space-y-0.5">
+                <div>&bull; Penyedia jasa punya NPWP : PPh 23 = 2% &times; Nilai Bruto Jasa</div>
+                <div>&bull; Penyedia jasa TANPA NPWP : PPh 23 = 4% &times; Nilai Bruto Jasa</div>
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground">
+                <li>
+                  Berlaku untuk jasa teknik, jasa perbaikan/servis mesin, pemasangan instalasi, sewa alat/truk, dsb.
+                  (contoh di buku kas: <em>pemasangan contactor, ongkos dinamo, mekanik loader</em>).
+                </li>
+                <li>
+                  <strong>Catatan penting:</strong> Pemotongan 2% dikenakan atas <strong>nilai jasanya saja</strong> jika
+                  material dan jasa dipisah di faktur/nota; jika digabung, dikenakan dari total bruto.
+                </li>
+                <li>
+                  <strong>Batas Setor:</strong> Tgl <strong>10</strong> bulan berikutnya &bull;{' '}
+                  <strong>Batas Lapor SPT Masa Unifikasi:</strong> Tgl <strong>20</strong> bulan berikutnya.
+                </li>
+              </ul>
+              {taxReport && (
+                <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs font-semibold tabular-nums">
+                  Simulasi Periode {taxReport.month}: Dasar Jasa {formatRupiah(taxReport.pph23_base)} &rarr; Tarif 2% ={' '}
+                  <span className="font-extrabold">{formatRupiah(Math.round((taxReport.pph23_base || 0) * 0.02))}</span>{' '}
+                  | Tarif 4% (non-NPWP) ={' '}
+                  <span className="font-extrabold">{formatRupiah(Math.round((taxReport.pph23_base || 0) * 0.04))}</span>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Pajak Gaji / Upah */}
+            <div className="rounded-xl border p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-extrabold">
+                  3. Pajak Gaji, Upah &amp; Ongkos Sopir — PPh Pasal 21 (PP 58/2023 — TER)
+                </h4>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Kode Billing: 411121-100
+                </Badge>
+              </div>
+              <div className="rounded-lg bg-muted/60 border px-3 py-2 font-mono text-xs font-bold space-y-0.5">
+                <div>&bull; Pegawai Tetap : PPh 21 = Penghasilan Bruto Bulanan &times; Tarif TER (0% – 34%)</div>
+                <div>&bull; Pegawai Harian / Borongan (Sopir/Grogol/Ongkos) :</div>
+                <div className="pl-4 font-normal">
+                  - Upah &le; Rp450.000/hari &rarr; <strong>0%</strong> (bebas potong)
+                </div>
+                <div className="pl-4 font-normal">
+                  - Upah &gt; Rp450.000 s/d Rp2.500.000/hari &rarr; <strong>0,5% &times; Upah Bruto Harian</strong>
+                </div>
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground">
+                <li>
+                  Untuk pegawai tetap status TK/0 dengan gaji &le; Rp5.400.000/bulan, tarif TER bulanan = <strong>0%</strong>{' '}
+                  (nihil bayar, tetap dilaporkan dalam SPT Masa PPh 21).
+                </li>
+                <li>
+                  <strong>Batas Setor:</strong> Tgl <strong>10</strong> bulan berikutnya &bull;{' '}
+                  <strong>Batas Lapor SPT Masa PPh 21:</strong> Tgl <strong>20</strong> bulan berikutnya.
+                </li>
+              </ul>
+              {taxReport && (
+                <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs font-semibold tabular-nums">
+                  Total Pos Gaji, Upah &amp; Ongkos Periode {taxReport.month}:{' '}
+                  <span className="font-extrabold">{formatRupiah(taxReport.pph21_base)}</span>
+                </div>
+              )}
+            </div>
+
+            {/* 4. PPN 11% */}
+            <div className="rounded-xl border border-sky-500/40 bg-sky-500/5 p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-extrabold text-sky-800 dark:text-sky-300">
+                  4. Pajak Pertambahan Nilai — PPN 11% (Khusus PKP)
+                </h4>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  Kode Billing: 411211-100
+                </Badge>
+              </div>
+              <div className="rounded-lg bg-background/80 border px-3 py-2 font-mono text-xs font-bold space-y-0.5">
+                <div>&bull; PPN Keluaran = 11% &times; DPP (Harga Jual / Nilai Invoice)</div>
+                <div>&bull; PPN Kurang Bayar = PPN Keluaran &minus; PPN Masukan (Faktur Pajak Pembelian)</div>
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground">
+                <li>
+                  Hanya berlaku jika perusahaan sudah dikukuhkan sebagai <strong>PKP</strong> (omzet &gt; Rp4,8 Miliar/tahun
+                  atau memilih menjadi PKP). Jika non-PKP, tidak memungut PPN.
+                </li>
+                <li>
+                  <strong>Batas Setor &amp; Lapor SPT Masa PPN:</strong> Maksimal <strong>akhir bulan berikutnya</strong>.
+                </li>
+              </ul>
+              {taxReport && (
+                <div className="rounded-lg bg-sky-500/15 px-3 py-2 text-xs font-semibold tabular-nums">
+                  Referensi jika PKP ({taxReport.month}): 11% &times; {formatRupiah(taxReport.dpp_ppn)} ={' '}
+                  <span className="font-extrabold text-sky-800 dark:text-sky-300">
+                    {formatRupiah(Math.round(taxReport.ppn_11 || 0))}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 5. PPh Badan Tarif Umum */}
+            <div className="rounded-xl border p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-extrabold">
+                  5. PPh Badan Tarif Umum — Pasal 31E (11%) / Pasal 17 (22%)
+                </h4>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  SPT Tahunan Badan (CV)
+                </Badge>
+              </div>
+              <div className="rounded-lg bg-muted/60 border px-3 py-2 font-mono text-xs font-bold space-y-0.5">
+                <div>&bull; Laba Bersih = Total Pemasukan &minus; Total Pengeluaran (Biaya Operasional)</div>
+                <div>&bull; Estimasi PPh Badan Fasilitas UMKM (Pasal 31E) = 11% &times; Laba Bersih Fiskal</div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Digunakan apabila masa fasilitas PPh Final 0,5% (4 tahun untuk CV) sudah selesai atau omzet telah melebihi
+                Rp4,8 Miliar/tahun. Biaya BBM Solar, Oli, Sparepart, Listrik, dan Gaji dapat dikurangkan dari penghasilan
+                bruto (deductible expense) sesuai bukti/nota transaksi.
+              </p>
+              {taxReport && (
+                <div className="rounded-lg bg-muted/50 px-3 py-2 text-xs font-semibold tabular-nums">
+                  Referensi Periode {taxReport.month}: Laba Bersih {formatRupiah(taxReport.net_profit)} &rarr; Estimasi
+                  11% ={' '}
+                  <span className="font-extrabold">
+                    {formatRupiah(Math.max(0, Math.round((taxReport.net_profit || 0) * 0.11)))}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 6. Rumus Buku Kas & Kalender */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border p-3.5 space-y-1.5">
+                <h4 className="text-xs font-extrabold uppercase tracking-wide">Rumus Buku Kas</h4>
+                <div className="font-mono text-[11px] space-y-1 text-muted-foreground">
+                  <div>&bull; Total Baris = QTY &times; Harga Satuan</div>
+                  <div>&bull; Jumlah (Saldo) = Saldo Sebelumnya + Pemasukan &minus; Pengeluaran</div>
+                  <div>&bull; Saldo Akhir = Saldo Awal + Total Pemasukan &minus; Total Pengeluaran</div>
+                </div>
+              </div>
+              <div className="rounded-xl border p-3.5 space-y-1.5">
+                <h4 className="text-xs font-extrabold uppercase tracking-wide">Kalender Pajak Bulanan</h4>
+                <div className="text-[11px] space-y-1 text-muted-foreground">
+                  <div>
+                    &bull; <strong>Tgl 10:</strong> Batas setor PPh 21 &amp; PPh 23
+                  </div>
+                  <div>
+                    &bull; <strong>Tgl 15:</strong> Batas setor PPh Final UMKM 0,5%
+                  </div>
+                  <div>
+                    &bull; <strong>Tgl 20:</strong> Batas lapor SPT Masa PPh 21 &amp; PPh 23
+                  </div>
+                  <div>
+                    &bull; <strong>Akhir Bulan:</strong> Batas setor &amp; lapor PPN (jika PKP)
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border bg-muted/30 p-3 text-[11px] text-muted-foreground">
+              <strong>Catatan:</strong> Perhitungan di atas merupakan panduan referensi berdasarkan ketentuan perpajakan
+              Indonesia (PP 55/2022, PP 58/2023, UU HPP). Selalu cocokan dengan status PKP, bukti potong, dan arahan
+              Account Representative (AR) / konsultan pajak Anda saat pelaporan resmi di Coretax / DJP Online.
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={exportTaxFormulaTXT}>
+                <Download className="h-4 w-4" />
+                Unduh Catatan Rumus (.TXT)
+              </Button>
+              <Button type="button" onClick={() => setTaxGuideOpen(false)}>
+                Tutup
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </ProtectedPage>
