@@ -55,7 +55,7 @@ export function DashboardView() {
         apiFetch('/api/fleet', { notifyError: false }),
       ]);
       if (sumData) setSummary(sumData);
-      setRecentTx((txData || []).slice(0, 6));
+      setRecentTx((txData || []).slice(-6).reverse());
       setStockItems(stkData || []);
       if (fltData) setFleetData(fltData);
     } catch {

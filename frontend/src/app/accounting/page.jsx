@@ -295,6 +295,90 @@ export default function AccountingPage() {
     notifyAlert('success', 'File CSV laporan bulanan berhasil diunduh!', 'Ekspor CSV');
   };
 
+  const exportTaxCSV = () => {
+    if (!taxReport) return;
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const pph23Est = Math.round((taxReport.pph23_base || 0) * 0.02);
+    const lines = [
+      ['LAPORAN PAJAK BULANAN', esc(companySettings.company_name || 'CV. TELAGA ARTA BARAKA')].join(','),
+      ['NPWP', esc(companySettings.npwp || '-')].join(','),
+      ['PERIODE MASA PAJAK', esc(taxReport.month || selectedMonth || '2026-08')].join(','),
+      '',
+      'RINGKASAN KEWAJIBAN PAJAK (SPT MASA)',
+      'JENIS PAJAK,KODE BILLING (KAP-KJS),DASAR PENGENAAN (DPP),TARIF,ESTIMASI PAJAK,JATUH TEMPO',
+      [
+        esc('PPh Final UMKM (PP 55/2022)'),
+        '411128-420',
+        taxReport.total_income || 0,
+        '0.5%',
+        Math.round(taxReport.pph_final_05 || 0),
+        esc('Tgl 15 bulan berikutnya'),
+      ].join(','),
+      [
+        esc('Objek PPh Pasal 21 (Gaji/Upah/Ongkos)'),
+        '411121-100',
+        taxReport.pph21_base || 0,
+        'TER / Progresif',
+        0,
+        esc('Lapor tgl 20 bulan berikutnya'),
+      ].join(','),
+      [
+        esc('Objek PPh Pasal 23 (Jasa Perbaikan/Pemasangan)'),
+        '411124-104',
+        taxReport.pph23_base || 0,
+        '2% (NPWP)',
+        pph23Est,
+        esc('Setor tgl 10 / Lapor tgl 20'),
+      ].join(','),
+      ...(includePKP
+        ? [
+            [
+              esc('PPN Keluaran (PKP)'),
+              '411211-100',
+              taxReport.dpp_ppn || 0,
+              '11%',
+              Math.round(taxReport.ppn_11 || 0),
+              esc('Akhir bulan berikutnya'),
+            ].join(','),
+          ]
+        : []),
+      '',
+      'RINGKASAN KAS & LABA RUGI',
+      ['Saldo Awal', taxReport.opening_balance || 0].join(','),
+      ['Total Pemasukan / Peredaran Bruto', taxReport.total_income || 0].join(','),
+      ['Total Pengeluaran / Biaya', taxReport.total_expense || 0].join(','),
+      ['Laba / Rugi Bersih', taxReport.net_profit || 0].join(','),
+      ['Saldo Kas Akhir', taxReport.closing_balance || 0].join(','),
+      '',
+      'REKAP PENGELUARAN PER POS PAJAK',
+      'KATEGORI,KETERANGAN,JUMLAH_TX,TOTAL',
+      ...(taxReport.expense_breakdown || []).map((b) =>
+        [esc(b.category), esc(b.label), b.count, b.total].join(',')
+      ),
+      '',
+      'REKAP OMZET PER PELANGGAN / MATERIAL',
+      'SUMBER PENDAPATAN,JUMLAH_TX,TOTAL',
+      ...(taxReport.income_breakdown || []).map((inc) =>
+        [esc(inc.source), inc.count, inc.total].join(',')
+      ),
+      '',
+      'REKAP MUTASI HARIAN',
+      'TANGGAL,PEMASUKAN,PENGELUARAN,SALDO_AKHIR_HARI',
+      ...(taxReport.daily_rekap || []).map((d) =>
+        [d.date, d.income, d.expense, d.closing].join(',')
+      ),
+    ];
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `spt-laporan-pajak-${taxReport.month || selectedMonth || '2026-08'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notifyAlert('success', 'File CSV SPT Laporan Pajak Bulanan siap diserahkan ke petugas pajak!', 'Ekspor CSV Pajak');
+  };
+
   const exportTXT = () => {
     const hdr = ['NO', 'TANGGAL', 'KETERANGAN', 'QTY', 'SATUAN', 'PEMASUKAN', 'PENGELUARAN', 'JUMLAH'];
     const tableRows = transactions.map((t) => [
@@ -663,7 +747,7 @@ export default function AccountingPage() {
                     />
                     Tampilkan Referensi PPN 11% (PKP)
                   </label>
-                  <Button size="sm" variant="outline" onClick={exportCSV}>
+                  <Button size="sm" variant="outline" onClick={exportTaxCSV}>
                     <Download className="h-4 w-4" />
                     CSV Pajak
                   </Button>
@@ -746,6 +830,91 @@ export default function AccountingPage() {
                         </div>
                       </div>
                     )}
+
+                    {/* Kewajiban Pajak Bulanan (SPT Masa & Kode Billing) */}
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-bold uppercase tracking-wide">
+                        Ringkasan Kewajiban &amp; Kode Billing Pajak Bulanan (SPT Masa)
+                      </h3>
+                      <div className="rounded-xl border overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Jenis Pajak</TableHead>
+                              <TableHead className="whitespace-nowrap">Kode Billing (KAP-KJS)</TableHead>
+                              <TableHead className="text-right">Dasar Pengenaan (DPP)</TableHead>
+                              <TableHead className="text-right">Tarif</TableHead>
+                              <TableHead className="text-right">Estimasi Pajak</TableHead>
+                              <TableHead className="whitespace-nowrap">Batas Setor / Lapor</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            <TableRow>
+                              <TableCell className="text-xs font-semibold">PPh Final UMKM (PP 55/2022)</TableCell>
+                              <TableCell className="font-mono text-xs">411128-420</TableCell>
+                              <TableCell className="text-right text-xs tabular-nums whitespace-nowrap">
+                                {formatRupiah(taxReport.total_income)}
+                              </TableCell>
+                              <TableCell className="text-right text-xs">0,5%</TableCell>
+                              <TableCell className="text-right text-xs font-extrabold text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap">
+                                {formatRupiah(Math.round(taxReport.pph_final_05 || 0))}
+                              </TableCell>
+                              <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                Tgl 15 bulan berikutnya
+                              </TableCell>
+                            </TableRow>
+                            <TableRow>
+                              <TableCell className="text-xs font-semibold">
+                                Objek PPh Pasal 21 (Gaji, Upah &amp; Ongkos Angkut)
+                              </TableCell>
+                              <TableCell className="font-mono text-xs">411121-100</TableCell>
+                              <TableCell className="text-right text-xs tabular-nums whitespace-nowrap">
+                                {formatRupiah(taxReport.pph21_base)}
+                              </TableCell>
+                              <TableCell className="text-right text-xs">TER / PTKP</TableCell>
+                              <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
+                                Sesuai PTKP/TER
+                              </TableCell>
+                              <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                Lapor tgl 20 bulan berikutnya
+                              </TableCell>
+                            </TableRow>
+                            <TableRow>
+                              <TableCell className="text-xs font-semibold">
+                                Objek PPh Pasal 23 (Jasa Perbaikan &amp; Pemasangan)
+                              </TableCell>
+                              <TableCell className="font-mono text-xs">411124-104</TableCell>
+                              <TableCell className="text-right text-xs tabular-nums whitespace-nowrap">
+                                {formatRupiah(taxReport.pph23_base)}
+                              </TableCell>
+                              <TableCell className="text-right text-xs">2% (NPWP)</TableCell>
+                              <TableCell className="text-right text-xs font-bold tabular-nums whitespace-nowrap">
+                                {formatRupiah(Math.round((taxReport.pph23_base || 0) * 0.02))}
+                              </TableCell>
+                              <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                Setor tgl 10 / Lapor tgl 20
+                              </TableCell>
+                            </TableRow>
+                            {includePKP && (
+                              <TableRow>
+                                <TableCell className="text-xs font-semibold">PPN Keluaran (PKP)</TableCell>
+                                <TableCell className="font-mono text-xs">411211-100</TableCell>
+                                <TableCell className="text-right text-xs tabular-nums whitespace-nowrap">
+                                  {formatRupiah(taxReport.dpp_ppn)}
+                                </TableCell>
+                                <TableCell className="text-right text-xs">11%</TableCell>
+                                <TableCell className="text-right text-xs font-extrabold text-sky-700 dark:text-sky-300 tabular-nums whitespace-nowrap">
+                                  {formatRupiah(Math.round(taxReport.ppn_11 || 0))}
+                                </TableCell>
+                                <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                  Akhir bulan berikutnya
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
 
                     {/* Expense & Income Breakdown */}
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

@@ -308,7 +308,13 @@ export function TransactionFormModal({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Nominal Total (Rp) *</Label>
+              <Label>
+                {txType === 'INCOME'
+                  ? 'Pemasukan (Rp) *'
+                  : txType === 'OPENING_BALANCE'
+                  ? 'Saldo Awal (Rp) *'
+                  : 'Pengeluaran (Rp) *'}
+              </Label>
               <Input
                 type="number"
                 min="1"
