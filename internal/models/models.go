@@ -87,6 +87,7 @@ type Account struct {
 
 type AccountingTransaction struct {
 	ID                int64   `json:"id"`
+	RowNo             int     `json:"row_no"`
 	TxNumber          string  `json:"tx_number"`
 	TxDate            string  `json:"tx_date"`
 	TxType            string  `json:"tx_type"`
@@ -99,24 +100,29 @@ type AccountingTransaction struct {
 	ContactID         *int64  `json:"contact_id"`
 	ContactName       string  `json:"contact_name"`
 	Amount            float64 `json:"amount"`
+	RunningBalance    float64 `json:"running_balance"`
 	Description       string  `json:"description"`
+	QtyText           string  `json:"qty_text"`
+	UnitPriceText     string  `json:"unit_price_text"`
+	TaxCategory       string  `json:"tax_category"`
 	Reference         string  `json:"reference"`
 	ReceiptImage      string  `json:"receipt_image"`
 	CreatedAt         string  `json:"created_at"`
 }
 
 type AccountingSummary struct {
-	TotalIncome   float64   `json:"total_income"`
-	TotalExpense  float64   `json:"total_expense"`
-	NetProfit     float64   `json:"net_profit"`
-	CashBalance   float64   `json:"cash_balance"`
-	Receivables   float64   `json:"receivables"`
-	Payables      float64   `json:"payables"`
-	TotalContacts int       `json:"total_contacts"`
-	TotalDocs     int       `json:"total_docs"`
-	TotalPhotos   int       `json:"total_photos"`
-	TotalLetters  int       `json:"total_letters"`
-	MonthlySeries []Monthly `json:"monthly_series"`
+	OpeningBalance float64   `json:"opening_balance"`
+	TotalIncome    float64   `json:"total_income"`
+	TotalExpense   float64   `json:"total_expense"`
+	NetProfit      float64   `json:"net_profit"`
+	CashBalance    float64   `json:"cash_balance"`
+	Receivables    float64   `json:"receivables"`
+	Payables       float64   `json:"payables"`
+	TotalContacts  int       `json:"total_contacts"`
+	TotalDocs      int       `json:"total_docs"`
+	TotalPhotos    int       `json:"total_photos"`
+	TotalLetters   int       `json:"total_letters"`
+	MonthlySeries  []Monthly `json:"monthly_series"`
 }
 
 type Monthly struct {

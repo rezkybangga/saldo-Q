@@ -5,29 +5,58 @@ import { Camera, ImagePlus, Trash2, Video, X } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { captureVideoFrameAsReceipt, compressReceiptImage, todayISO } from '@/lib/format';
 import { useApp } from './AppProvider';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
 
-export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME', onSaved }) {
+const TAX_CATEGORY_OPTIONS = [
+  { value: 'UMKM_FINAL', label: 'Omzet Usaha (PPh Final 0,5% UMKM)' },
+  { value: 'PPH21', label: 'Gaji, Upah & Ongkos Angkut (PPh 21)' },
+  { value: 'PPH23', label: 'Jasa Perbaikan & Pemasangan (PPh 23)' },
+  { value: 'OPERASIONAL_MATERIAL', label: 'BBM Solar, Oli & Sparepart/Material' },
+  { value: 'OPERASIONAL', label: 'Biaya Operasional Umum & Listrik' },
+  { value: 'NON_OBJEK', label: 'Saldo Awal / Non-Objek Pajak' },
+];
+
+function parseNumericID(str) {
+  if (!str) return 0;
+  const cleaned = String(str)
+    .replace(/Rp/gi, '')
+    .replace(/\s+/g, '')
+    .replace(/\./g, '')
+    .replace(',', '.');
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : 0;
+}
+
+export function TransactionFormModal({
+  open,
+  onOpenChange,
+  defaultType = 'INCOME',
+  defaultMonth = '',
+  editTx = null,
+  onSaved,
+}) {
   const { triggerTxRefresh } = useApp();
   const [accounts, setAccounts] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
-  const [txType, setTxType] = useState(defaultType);
+  const [txType, setTxType] = useState(defaultType === 'TRANSFER' ? 'INCOME' : defaultType);
   const [txDate, setTxDate] = useState(todayISO());
   const [debitAccountId, setDebitAccountId] = useState('');
   const [creditAccountId, setCreditAccountId] = useState('');
   const [contactId, setContactId] = useState('');
+  const [qtyText, setQtyText] = useState('');
+  const [unitPriceText, setUnitPriceText] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [taxCategory, setTaxCategory] = useState('UMKM_FINAL');
   const [reference, setReference] = useState('');
   const [receiptImage, setReceiptImage] = useState('');
 
-  // Camera capture state
   const [cameraActive, setCameraActive] = useState(false);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -38,17 +67,20 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
     const cashOrBank = accList.find((a) => a.code === '1102') || accList.find((a) => a.type === 'ASSET');
     const revenue = accList.find((a) => a.type === 'REVENUE');
     const expense = accList.find((a) => a.type === 'EXPENSE');
-    const cash = accList.find((a) => a.code === '1101') || cashOrBank;
+    const equity = accList.find((a) => a.code === '3101') || accList.find((a) => a.type === 'EQUITY');
 
-    if (type === 'INCOME') {
+    if (type === 'OPENING_BALANCE') {
+      setDebitAccountId(String(cashOrBank?.id || ''));
+      setCreditAccountId(String(equity?.id || ''));
+      setTaxCategory('NON_OBJEK');
+    } else if (type === 'INCOME') {
       setDebitAccountId(String(cashOrBank?.id || ''));
       setCreditAccountId(String(revenue?.id || ''));
-    } else if (type === 'EXPENSE') {
+      setTaxCategory('UMKM_FINAL');
+    } else {
       setDebitAccountId(String(expense?.id || ''));
       setCreditAccountId(String(cashOrBank?.id || ''));
-    } else {
-      setDebitAccountId(String(cashOrBank?.id || ''));
-      setCreditAccountId(String(cash?.id || ''));
+      setTaxCategory('OPERASIONAL');
     }
   };
 
@@ -57,13 +89,32 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
       stopCamera();
       return;
     }
-    setTxType(defaultType || 'INCOME');
-    setTxDate(todayISO());
-    setContactId('');
-    setAmount('');
-    setDescription('');
-    setReference('');
-    setReceiptImage('');
+
+    const safeDefault = defaultType === 'TRANSFER' ? 'INCOME' : defaultType || 'INCOME';
+    if (editTx) {
+      setTxType(editTx.tx_type === 'TRANSFER' ? 'EXPENSE' : editTx.tx_type);
+      setTxDate(editTx.tx_date || todayISO());
+      setDebitAccountId(String(editTx.debit_account_id || ''));
+      setCreditAccountId(String(editTx.credit_account_id || ''));
+      setContactId(editTx.contact_id ? String(editTx.contact_id) : '');
+      setQtyText(editTx.qty_text || '');
+      setUnitPriceText(editTx.unit_price_text || '');
+      setAmount(String(editTx.amount || ''));
+      setDescription(editTx.description || '');
+      setTaxCategory(editTx.tax_category || (editTx.tx_type === 'INCOME' ? 'UMKM_FINAL' : 'OPERASIONAL'));
+      setReference(editTx.reference || '');
+      setReceiptImage(editTx.receipt_image || '');
+    } else {
+      setTxType(safeDefault);
+      setTxDate(defaultMonth ? `${defaultMonth}-01` : todayISO());
+      setContactId('');
+      setQtyText('');
+      setUnitPriceText('');
+      setAmount('');
+      setDescription(safeDefault === 'OPENING_BALANCE' ? 'SALDO' : '');
+      setReference('');
+      setReceiptImage('');
+    }
 
     (async () => {
       try {
@@ -74,18 +125,35 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
         const list = accData || [];
         setAccounts(list);
         setContacts(contactData || []);
-        applyDefaults(defaultType || 'INCOME', list);
+        if (!editTx) {
+          applyDefaults(safeDefault, list);
+        }
       } catch {
         // ignore
       }
     })();
 
     return () => stopCamera();
-  }, [open, defaultType]);
+  }, [open, defaultType, defaultMonth, editTx]);
 
   const handleTypeChange = (nextType) => {
     setTxType(nextType);
-    applyDefaults(nextType, accounts);
+    if (!editTx) {
+      applyDefaults(nextType, accounts);
+      if (nextType === 'OPENING_BALANCE' && !description) {
+        setDescription('SALDO');
+      }
+    }
+  };
+
+  const handleQtyOrUnitChange = (nextQty, nextUnit) => {
+    setQtyText(nextQty);
+    setUnitPriceText(nextUnit);
+    const q = parseNumericID(nextQty);
+    const u = parseNumericID(nextUnit);
+    if (q > 0 && u > 0) {
+      setAmount(String(Math.round(q * u)));
+    }
   };
 
   const handleFileSelect = async (e) => {
@@ -142,28 +210,41 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
   const handleSubmit = async (e) => {
     e.preventDefault();
     const numAmount = Number(amount);
-    if (!debitAccountId || !creditAccountId || numAmount <= 0 || !description.trim()) {
-      notifyAlert('error', 'Akun debit, kredit, nominal (> 0), dan keterangan wajib diisi.', 'Validasi Transaksi');
+    if (numAmount <= 0 || !description.trim() || !txDate) {
+      notifyAlert('error', 'Tanggal, keterangan, dan nominal (> 0) wajib diisi.', 'Validasi Transaksi');
       return;
     }
     setSubmitting(true);
     try {
-      await apiFetch('/api/transactions', {
-        method: 'POST',
-        body: {
-          tx_date: txDate,
-          tx_type: txType,
-          debit_account_id: Number(debitAccountId),
-          credit_account_id: Number(creditAccountId),
-          contact_id: contactId ? Number(contactId) : null,
-          amount: numAmount,
-          description: description.trim(),
-          reference: reference.trim(),
-          receipt_image: receiptImage,
-        },
-        notifySuccess: true,
-        successTitle: 'Transaksi Tercatat',
-      });
+      const body = {
+        tx_date: txDate,
+        tx_type: txType,
+        debit_account_id: Number(debitAccountId || 0),
+        credit_account_id: Number(creditAccountId || 0),
+        contact_id: contactId ? Number(contactId) : null,
+        amount: numAmount,
+        description: description.trim(),
+        qty_text: qtyText.trim(),
+        unit_price_text: unitPriceText.trim(),
+        tax_category: taxCategory,
+        reference: reference.trim(),
+        receipt_image: receiptImage,
+      };
+      if (editTx) {
+        await apiFetch(`/api/transactions/${editTx.id}`, {
+          method: 'PUT',
+          body,
+          notifySuccess: true,
+          successTitle: 'Transaksi Diperbarui',
+        });
+      } else {
+        await apiFetch('/api/transactions', {
+          method: 'POST',
+          body,
+          notifySuccess: true,
+          successTitle: 'Transaksi Tercatat',
+        });
+      }
       triggerTxRefresh();
       onSaved?.();
       onOpenChange(false);
@@ -176,11 +257,11 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Catat Transaksi &amp; Struk</DialogTitle>
+          <DialogTitle>{editTx ? `Edit Transaksi (${editTx.tx_number})` : 'Catat Buku Kas & Pajak'}</DialogTitle>
           <DialogDescription>
-            Pilih Pemasukan, Pengeluaran, atau Transfer kas dan lampirkan foto struk dari galeri atau kamera.
+            Hanya tersedia Saldo Awal, Pemasukan, dan Pengeluaran (format QTY, Satuan, Keterangan &amp; Kategori Pajak).
           </DialogDescription>
         </DialogHeader>
 
@@ -189,17 +270,45 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="INCOME">Pemasukan</TabsTrigger>
               <TabsTrigger value="EXPENSE">Pengeluaran</TabsTrigger>
-              <TabsTrigger value="TRANSFER">Transfer</TabsTrigger>
+              <TabsTrigger value="OPENING_BALANCE">Saldo Awal</TabsTrigger>
             </TabsList>
           </Tabs>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Tanggal</Label>
+              <Label>Tanggal *</Label>
               <Input type="date" value={txDate} onChange={(e) => setTxDate(e.target.value)} required />
             </div>
             <div className="space-y-1.5">
-              <Label>Nominal (Rp)</Label>
+              <Label>Keterangan *</Label>
+              <Input
+                placeholder="Contoh: PT.MAJERS SRIWIJAYA MIX / Solar / Grogol - Aril"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>QTY (Opsional)</Label>
+              <Input
+                placeholder="Contoh: 108,27 atau 40"
+                value={qtyText}
+                onChange={(e) => handleQtyOrUnitChange(e.target.value, unitPriceText)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Satuan / Harga Satuan</Label>
+              <Input
+                placeholder="Contoh: Rp400.000 atau Rp7.500"
+                value={unitPriceText}
+                onChange={(e) => handleQtyOrUnitChange(qtyText, e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Nominal Total (Rp) *</Label>
               <Input
                 type="number"
                 min="1"
@@ -215,40 +324,21 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Akun Debit (Masuk)</Label>
+              <Label>Kategori Pajak (Laporan Bulanan)</Label>
               <select
                 className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                value={debitAccountId}
-                onChange={(e) => setDebitAccountId(e.target.value)}
+                value={taxCategory}
+                onChange={(e) => setTaxCategory(e.target.value)}
               >
-                <option value="">-- Pilih Akun Debit --</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.name}
+                {TAX_CATEGORY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label>Akun Kredit (Sumber)</Label>
-              <select
-                className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                value={creditAccountId}
-                onChange={(e) => setCreditAccountId(e.target.value)}
-              >
-                <option value="">-- Pilih Akun Kredit --</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} — {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Relasi (Opsional)</Label>
+              <Label>Relasi / Pelanggan (Opsional)</Label>
               <select
                 className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 value={contactId}
@@ -262,30 +352,52 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label>Akun Debit</Label>
+              <select
+                className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                value={debitAccountId}
+                onChange={(e) => setDebitAccountId(e.target.value)}
+              >
+                <option value="">-- Otomatis --</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} — {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Akun Kredit</Label>
+              <select
+                className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                value={creditAccountId}
+                onChange={(e) => setCreditAccountId(e.target.value)}
+              >
+                <option value="">-- Otomatis --</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} — {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="space-y-1.5">
               <Label>Referensi / No. Nota</Label>
               <Input
-                placeholder="Contoh: INV-202612-0001"
+                placeholder="Contoh: INV-202608-001"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Keterangan Transaksi</Label>
-            <Input
-              placeholder="Contoh: Penjualan koral 2-3 ke PT Karya Mandiri"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              required
-            />
-          </div>
-
-          {/* Upload / Camera Struk */}
           <div className="rounded-xl border border-dashed bg-muted/30 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label className="text-foreground">Foto Struk / Bukti Bayar (Kompresi Otomatis)</Label>
+              <Label className="text-foreground">Foto Struk / Nota Pajak (Kompresi Otomatis)</Label>
               <div className="flex items-center gap-2">
                 <input
                   ref={galleryInputRef}
@@ -294,21 +406,11 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
                   className="hidden"
                   onChange={handleFileSelect}
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => galleryInputRef.current?.click()}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={() => galleryInputRef.current?.click()}>
                   <ImagePlus className="h-4 w-4" />
                   Galeri Device
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={cameraActive ? stopCamera : startCamera}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={cameraActive ? stopCamera : startCamera}>
                   <Camera className="h-4 w-4" />
                   {cameraActive ? 'Tutup Kamera' : 'Kamera Langsung'}
                 </Button>
@@ -333,11 +435,7 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
 
             {receiptImage && (
               <div className="relative inline-block">
-                <img
-                  src={receiptImage}
-                  alt="Preview Struk"
-                  className="max-h-40 rounded-xl border object-contain"
-                />
+                <img src={receiptImage} alt="Preview Struk" className="max-h-36 rounded-xl border object-contain" />
                 <button
                   type="button"
                   onClick={() => setReceiptImage('')}
@@ -355,7 +453,7 @@ export function TransactionFormModal({ open, onOpenChange, defaultType = 'INCOME
               Batal
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Menyimpan...' : 'Simpan Transaksi'}
+              {submitting ? 'Menyimpan...' : editTx ? 'Simpan Perubahan' : 'Simpan Transaksi'}
             </Button>
           </div>
         </form>

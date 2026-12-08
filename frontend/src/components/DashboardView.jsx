@@ -294,7 +294,7 @@ export function DashboardView() {
                               : 'info'
                           }
                         >
-                          {tx.tx_type === 'INCOME' ? 'Masuk' : tx.tx_type === 'EXPENSE' ? 'Keluar' : 'Transfer'}
+                          {tx.tx_type === 'INCOME' ? 'Masuk' : tx.tx_type === 'EXPENSE' ? 'Keluar' : 'Saldo Awal'}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right font-bold tabular-nums whitespace-nowrap">

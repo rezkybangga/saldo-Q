@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS company_settings (
     city VARCHAR(100) NOT NULL DEFAULT 'Jakarta',
     leader_name VARCHAR(191) NOT NULL DEFAULT 'Administrator',
     leader_title VARCHAR(100) NOT NULL DEFAULT 'Direktur',
+    august_2026_seeded INT NOT NULL DEFAULT 0,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -103,12 +104,15 @@ CREATE TABLE IF NOT EXISTS accounting_transactions (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     tx_number VARCHAR(100) NOT NULL UNIQUE,
     tx_date VARCHAR(20) NOT NULL,
-    tx_type VARCHAR(20) NOT NULL,
+    tx_type VARCHAR(30) NOT NULL,
     debit_account_id BIGINT NOT NULL,
     credit_account_id BIGINT NOT NULL,
     contact_id BIGINT,
     amount DOUBLE NOT NULL,
     description VARCHAR(1000) NOT NULL,
+    qty_text VARCHAR(60) NOT NULL DEFAULT '',
+    unit_price_text VARCHAR(80) NOT NULL DEFAULT '',
+    tax_category VARCHAR(60) NOT NULL DEFAULT '',
     reference VARCHAR(191) NOT NULL DEFAULT '',
     receipt_image MEDIUMTEXT,
     created_by BIGINT,

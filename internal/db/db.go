@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -24,6 +25,9 @@ var initPG string
 
 //go:embed migrations/001_init_mysql.sql
 var initMySQL string
+
+//go:embed seed_agustus_2026.json
+var seedAugust2026JSON []byte
 
 const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat","assets","stock","fleet"]`
 const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","assets","stock","fleet","structural","users","settings"]`
@@ -125,6 +129,9 @@ func finalizeInit(store *Store) error {
 	if err := seedDefaultStructural(store); err != nil {
 		return fmt.Errorf("seed default structural: %w", err)
 	}
+	if err := seedAugust2026Ledger(store); err != nil {
+		return fmt.Errorf("seed august 2026 ledger: %w", err)
+	}
 	return nil
 }
 
@@ -189,9 +196,86 @@ func ensureMigrations(s *Store) error {
 	if err := ensureColumn(s, "accounting_transactions", "receipt_image", receiptDef); err != nil {
 		return err
 	}
+	if err := ensureColumn(s, "accounting_transactions", "qty_text", "VARCHAR(60) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "accounting_transactions", "unit_price_text", "VARCHAR(80) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "accounting_transactions", "tax_category", "VARCHAR(60) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "company_settings", "august_2026_seeded", "INT NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureAccountingTxTypeConstraint(s); err != nil {
+		return err
+	}
 	// Normalize legacy 'admin' / 'superadmin' role to 'administrator'
 	_, _ = s.Conn.Exec(`UPDATE users SET role = 'administrator' WHERE role IN ('admin', 'superadmin')`)
 	return nil
+}
+
+func ensureAccountingTxTypeConstraint(s *Store) error {
+	if s.IsMySQL {
+		_, _ = s.Conn.Exec(`ALTER TABLE accounting_transactions MODIFY COLUMN tx_type VARCHAR(30) NOT NULL`)
+		return nil
+	}
+	if s.IsPostgres {
+		_, _ = s.Conn.Exec(`ALTER TABLE accounting_transactions DROP CONSTRAINT IF EXISTS accounting_transactions_tx_type_check`)
+		_, _ = s.Conn.Exec(`ALTER TABLE accounting_transactions ADD CONSTRAINT accounting_transactions_tx_type_check CHECK (tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE', 'TRANSFER'))`)
+		return nil
+	}
+	var createSQL string
+	if err := s.Conn.QueryRow(`SELECT COALESCE(sql, '') FROM sqlite_master WHERE type = 'table' AND name = 'accounting_transactions'`).Scan(&createSQL); err != nil {
+		return nil
+	}
+	if strings.Contains(createSQL, "OPENING_BALANCE") {
+		return nil
+	}
+	_, _ = s.Conn.Exec(`PRAGMA foreign_keys = OFF`)
+	defer func() { _, _ = s.Conn.Exec(`PRAGMA foreign_keys = ON`) }()
+	tx, err := s.Conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	stmts := []string{
+		`CREATE TABLE accounting_transactions_new (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			tx_number TEXT NOT NULL UNIQUE,
+			tx_date TEXT NOT NULL,
+			tx_type TEXT NOT NULL CHECK (tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE', 'TRANSFER')),
+			debit_account_id INTEGER NOT NULL,
+			credit_account_id INTEGER NOT NULL,
+			contact_id INTEGER,
+			amount REAL NOT NULL CHECK (amount > 0),
+			description TEXT NOT NULL,
+			qty_text TEXT NOT NULL DEFAULT '',
+			unit_price_text TEXT NOT NULL DEFAULT '',
+			tax_category TEXT NOT NULL DEFAULT '',
+			reference TEXT NOT NULL DEFAULT '',
+			receipt_image TEXT NOT NULL DEFAULT '',
+			created_by INTEGER,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			FOREIGN KEY (debit_account_id) REFERENCES accounts(id) ON DELETE RESTRICT,
+			FOREIGN KEY (credit_account_id) REFERENCES accounts(id) ON DELETE RESTRICT,
+			FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
+			FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+		)`,
+		`INSERT INTO accounting_transactions_new (id, tx_number, tx_date, tx_type, debit_account_id, credit_account_id, contact_id, amount, description, qty_text, unit_price_text, tax_category, reference, receipt_image, created_by, created_at)
+		 SELECT id, tx_number, tx_date, tx_type, debit_account_id, credit_account_id, contact_id, amount, description, COALESCE(qty_text, ''), COALESCE(unit_price_text, ''), COALESCE(tax_category, ''), reference, COALESCE(receipt_image, ''), created_by, created_at
+		 FROM accounting_transactions`,
+		`DROP TABLE accounting_transactions`,
+		`ALTER TABLE accounting_transactions_new RENAME TO accounting_transactions`,
+		`CREATE INDEX IF NOT EXISTS idx_tx_date ON accounting_transactions(tx_date)`,
+	}
+	for _, st := range stmts {
+		if _, err := tx.Exec(st); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func ensureColumn(s *Store, table, column, colDef string) error {
@@ -352,4 +436,105 @@ func seedDefaultStructural(s *Store) error {
 		leaderName, leaderTitle,
 	)
 	return err
+}
+
+type augSeedRow struct {
+	TxNumber      string  `json:"tx_number"`
+	TxDate        string  `json:"tx_date"`
+	TxType        string  `json:"tx_type"`
+	AccountCode   string  `json:"account_code"`
+	Amount        float64 `json:"amount"`
+	Description   string  `json:"description"`
+	QtyText       string  `json:"qty_text"`
+	UnitPriceText string  `json:"unit_price_text"`
+	TaxCategory   string  `json:"tax_category"`
+	Reference     string  `json:"reference"`
+}
+
+func seedAugust2026Ledger(s *Store) error {
+	var seeded int
+	if err := s.Conn.QueryRow(`SELECT COALESCE(august_2026_seeded, 0) FROM company_settings WHERE id = 1`).Scan(&seeded); err == nil && seeded == 1 {
+		return nil
+	}
+
+	var rows []augSeedRow
+	if err := json.Unmarshal(seedAugust2026JSON, &rows); err != nil || len(rows) == 0 {
+		return err
+	}
+
+	accMap := map[string]int64{}
+	accRows, err := s.Conn.Query(`SELECT id, code FROM accounts`)
+	if err != nil {
+		return err
+	}
+	for accRows.Next() {
+		var id int64
+		var code string
+		if err := accRows.Scan(&id, &code); err == nil {
+			accMap[code] = id
+		}
+	}
+	accRows.Close()
+
+	bankID := accMap["1102"]
+	if bankID == 0 {
+		bankID = accMap["1101"]
+	}
+	if bankID == 0 {
+		return nil
+	}
+
+	tx, err := s.Conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	const chunkSize = 80
+	for start := 0; start < len(rows); start += chunkSize {
+		end := start + chunkSize
+		if end > len(rows) {
+			end = len(rows)
+		}
+		chunk := rows[start:end]
+
+		var placeholders []string
+		var args []any
+		for _, r := range chunk {
+			otherID := accMap[r.AccountCode]
+			if otherID == 0 {
+				otherID = bankID
+			}
+			var debitID, creditID int64
+			if r.TxType == "EXPENSE" {
+				debitID = otherID
+				creditID = bankID
+			} else {
+				debitID = bankID
+				creditID = otherID
+			}
+			placeholders = append(placeholders, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+			args = append(args, r.TxNumber, r.TxDate, r.TxType, debitID, creditID, r.Amount, r.Description, r.QtyText, r.UnitPriceText, r.TaxCategory, r.Reference)
+		}
+
+		prefix := "INSERT INTO accounting_transactions (tx_number, tx_date, tx_type, debit_account_id, credit_account_id, amount, description, qty_text, unit_price_text, tax_category, reference) VALUES "
+		suffix := ""
+		if s.IsPostgres {
+			suffix = " ON CONFLICT (tx_number) DO NOTHING"
+		} else if s.IsMySQL {
+			prefix = "INSERT IGNORE INTO accounting_transactions (tx_number, tx_date, tx_type, debit_account_id, credit_account_id, amount, description, qty_text, unit_price_text, tax_category, reference) VALUES "
+		} else {
+			prefix = "INSERT OR IGNORE INTO accounting_transactions (tx_number, tx_date, tx_type, debit_account_id, credit_account_id, amount, description, qty_text, unit_price_text, tax_category, reference) VALUES "
+		}
+
+		query := s.Rebind(prefix + strings.Join(placeholders, ",") + suffix)
+		if _, err := tx.Exec(query, args...); err != nil {
+			return err
+		}
+	}
+
+	if _, err := tx.Exec(`UPDATE company_settings SET august_2026_seeded = 1 WHERE id = 1`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

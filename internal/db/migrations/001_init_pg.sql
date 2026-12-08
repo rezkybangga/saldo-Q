@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS company_settings (
     city TEXT NOT NULL DEFAULT 'Jakarta',
     leader_name TEXT NOT NULL DEFAULT 'Administrator',
     leader_title TEXT NOT NULL DEFAULT 'Direktur',
+    august_2026_seeded INTEGER NOT NULL DEFAULT 0,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -103,12 +104,15 @@ CREATE TABLE IF NOT EXISTS accounting_transactions (
     id BIGSERIAL PRIMARY KEY,
     tx_number TEXT NOT NULL UNIQUE,
     tx_date TEXT NOT NULL,
-    tx_type TEXT NOT NULL CHECK (tx_type IN ('INCOME', 'EXPENSE', 'TRANSFER')),
+    tx_type TEXT NOT NULL CHECK (tx_type IN ('OPENING_BALANCE', 'INCOME', 'EXPENSE', 'TRANSFER')),
     debit_account_id BIGINT NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
     credit_account_id BIGINT NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
     contact_id BIGINT REFERENCES contacts(id) ON DELETE SET NULL,
     amount DOUBLE PRECISION NOT NULL CHECK (amount > 0),
     description TEXT NOT NULL,
+    qty_text TEXT NOT NULL DEFAULT '',
+    unit_price_text TEXT NOT NULL DEFAULT '',
+    tax_category TEXT NOT NULL DEFAULT '',
     reference TEXT NOT NULL DEFAULT '',
     receipt_image TEXT NOT NULL DEFAULT '',
     created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,

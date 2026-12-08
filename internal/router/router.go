@@ -52,11 +52,14 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 
 	// Accounting
 	api.HandleFunc("GET /api/accounting/summary", app.AccountingSummary)
+	api.HandleFunc("GET /api/accounting/tax-report", app.GetMonthlyTaxReport)
 	api.HandleFunc("GET /api/accounts", app.ListAccounts)
 	api.HandleFunc("POST /api/accounts", app.CreateAccount)
 	api.HandleFunc("DELETE /api/accounts/{id}", app.DeleteAccount)
 	api.HandleFunc("GET /api/transactions", app.ListTransactions)
 	api.HandleFunc("POST /api/transactions", app.CreateTransaction)
+	api.HandleFunc("POST /api/transactions/import", app.ImportTransactions)
+	api.HandleFunc("PUT /api/transactions/{id}", app.UpdateTransaction)
 	api.HandleFunc("DELETE /api/transactions/{id}", app.DeleteTransaction)
 
 	// Contacts & Dynamic Categories
