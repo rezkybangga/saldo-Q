@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { formatDateID, formatRupiah, todayISO } from '@/lib/format';
+import { printTaxReportPDF } from '@/lib/taxPdfPrint';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
 import { TransactionFormModal } from '@/components/TransactionFormModal';
@@ -133,6 +134,7 @@ export default function AccountingPage() {
   });
   const [taxReport, setTaxReport] = useState(null);
   const [includePKP, setIncludePKP] = useState(false);
+  const [includeLedgerInPDF, setIncludeLedgerInPDF] = useState(true);
 
   const [filterType, setFilterType] = useState('');
   const [filterTaxCat, setFilterTaxCat] = useState('');
@@ -979,44 +981,101 @@ export default function AccountingPage() {
           {/* TAB 2: MONTHLY TAX REPORT FOR PETUGAS PAJAK */}
           <TabsContent value="tax" className="space-y-4">
             <Card className="print-only-area">
-              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b">
-                <div>
-                  <CardTitle className="text-lg">
-                    LAPORAN PAJAK &amp; REKAP KEUANGAN BULANAN — {companySettings.company_name}
-                  </CardTitle>
-                  <CardDescription>
-                    Periode Pajak: <strong>{taxReport?.month || selectedMonth || '2026-08'}</strong> &bull; NPWP:{' '}
-                    <strong>{companySettings.npwp || 'Belum diisi di Pengaturan'}</strong> &bull;{' '}
-                    {companySettings.address}
-                  </CardDescription>
+              <CardHeader className="space-y-4 border-b">
+                {/* Action Toolbar */}
+                <div className="no-print flex flex-wrap items-center justify-between gap-2 pb-3 border-b">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includePKP}
+                        onChange={(e) => setIncludePKP(e.target.checked)}
+                        className="accent-emerald-600"
+                      />
+                      Referensi PPN 11% (PKP)
+                    </label>
+                    <label className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeLedgerInPDF}
+                        onChange={(e) => setIncludeLedgerInPDF(e.target.checked)}
+                        className="accent-emerald-600"
+                      />
+                      Lampiran Rincian Transaksi ({transactions.length} baris) di PDF
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                      onClick={() => setTaxGuideOpen(true)}
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      Rumus Pajak
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={exportTaxCSV}>
+                      <Download className="h-4 w-4" />
+                      CSV Pajak
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        printTaxReportPDF({
+                          companySettings,
+                          taxReport,
+                          transactions,
+                          periodLabel: taxReport?.month || activePeriodLabel,
+                          includePKP,
+                          includeLedger: includeLedgerInPDF,
+                        })
+                      }
+                    >
+                      <Printer className="h-4 w-4" />
+                      Cetak PDF Lapor Pajak
+                    </Button>
+                  </div>
                 </div>
-                <div className="no-print flex flex-wrap items-center gap-2">
-                  <label className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includePKP}
-                      onChange={(e) => setIncludePKP(e.target.checked)}
-                      className="accent-emerald-600"
-                    />
-                    Tampilkan Referensi PPN 11% (PKP)
-                  </label>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
-                    onClick={() => setTaxGuideOpen(true)}
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    Rumus Pajak
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={exportTaxCSV}>
-                    <Download className="h-4 w-4" />
-                    CSV Pajak
-                  </Button>
-                  <Button size="sm" onClick={() => window.print()}>
-                    <Printer className="h-4 w-4" />
-                    Cetak PDF Lapor Pajak
-                  </Button>
+
+                {/* Kop Surat Perusahaan */}
+                <div className="flex flex-wrap items-center gap-4 border-b-[3px] border-double border-foreground/80 pb-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-700 to-slate-900 text-lg font-black tracking-wider text-white shadow-sm">
+                    {(companySettings.company_name || 'CV')
+                      .replace(/[^a-zA-Z0-9\s]/g, ' ')
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join('')
+                      .toUpperCase() || 'SQ'}
+                  </div>
+                  <div className="space-y-0.5 flex-1 min-w-[240px]">
+                    <div className="text-xl font-black uppercase tracking-wide">
+                      {companySettings.company_name || 'CV. TELAGA ARTA BARAKA'}
+                    </div>
+                    {companySettings.tagline && (
+                      <div className="text-xs font-semibold text-primary">{companySettings.tagline}</div>
+                    )}
+                    <div className="text-xs text-muted-foreground">
+                      {companySettings.address || '-'} &bull; Telp: {companySettings.phone || '-'} &bull; Email:{' '}
+                      {companySettings.email || '-'}
+                      {companySettings.website ? ` • Web: ${companySettings.website}` : ''}
+                    </div>
+                    <div className="text-xs font-bold">
+                      NPWP: {companySettings.npwp || 'Belum diisi di Pengaturan'}
+                      {companySettings.bank_account
+                        ? ` • Rekening: ${companySettings.bank_name} ${companySettings.bank_account} (${companySettings.bank_holder})`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Laporan Pajak &amp; Keuangan
+                    </div>
+                    <div className="text-base font-extrabold text-primary">
+                      Periode: {taxReport?.month || activePeriodLabel}
+                    </div>
+                  </div>
                 </div>
               </CardHeader>
 
