@@ -1018,55 +1018,109 @@ export default function DeliveriesPage() {
               /* SLEEK EXECUTIVE MATRIX TABLE (4 MATERIALS SIDE-BY-SIDE, MODERN SLATE DESIGN) */
               <div className="max-h-[70vh] overflow-auto">
                 <table className="w-full border-collapse text-xs">
-                  <thead className="sticky top-0 z-10 bg-card shadow-sm">
-                    <tr className="border-b bg-slate-900 text-slate-100 dark:bg-slate-950 text-[10px] font-bold uppercase tracking-wider">
-                      <th rowSpan={2} className="px-2.5 py-2.5 text-center w-10">
+                  <thead className="sticky top-0 z-10 shadow-sm">
+                    <tr className="text-[11px] font-bold uppercase tracking-wider">
+                      <th
+                        rowSpan={2}
+                        className="w-10 border-b border-r border-slate-700/70 bg-slate-900 dark:bg-slate-950 px-2.5 py-3 text-center align-middle text-white"
+                      >
                         No
                       </th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left whitespace-nowrap">
+                      <th
+                        rowSpan={2}
+                        className="border-b border-r border-slate-700/70 bg-slate-900 dark:bg-slate-950 px-3 py-3 text-left align-middle text-white whitespace-nowrap"
+                      >
                         Tanggal
                       </th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left min-w-[150px]">
+                      <th
+                        rowSpan={2}
+                        className="min-w-[155px] border-b border-r border-slate-700/70 bg-slate-900 dark:bg-slate-950 px-3 py-3 text-left align-middle text-white"
+                      >
                         Keterangan
                       </th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-center whitespace-nowrap">
+                      <th
+                        rowSpan={2}
+                        className="border-b border-r border-slate-700/70 bg-slate-900 dark:bg-slate-950 px-3 py-3 text-center align-middle text-white whitespace-nowrap"
+                      >
                         Plat
                       </th>
-                      <th rowSpan={2} className="px-2.5 py-2.5 text-center whitespace-nowrap">
+                      <th
+                        rowSpan={2}
+                        className="border-b border-r border-slate-700/70 bg-slate-900 dark:bg-slate-950 px-2.5 py-3 text-center align-middle text-white whitespace-nowrap"
+                      >
                         Unit
                       </th>
-                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-amber-400 px-2 py-2 text-center text-amber-300">
+                      <th
+                        colSpan={3}
+                        className="border-b border-r border-slate-700/70 border-t-[3px] border-t-amber-400 bg-slate-900 dark:bg-slate-950 px-2.5 py-2 text-center text-amber-300"
+                      >
                         Abu Batu
                       </th>
-                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-rose-400 px-2 py-2 text-center text-rose-300">
+                      <th
+                        colSpan={3}
+                        className="border-b border-r border-slate-700/70 border-t-[3px] border-t-rose-400 bg-slate-900 dark:bg-slate-950 px-2.5 py-2 text-center text-rose-300"
+                      >
                         Medium
                       </th>
-                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-emerald-400 px-2 py-2 text-center text-emerald-300">
+                      <th
+                        colSpan={3}
+                        className="border-b border-r border-slate-700/70 border-t-[3px] border-t-emerald-400 bg-slate-900 dark:bg-slate-950 px-2.5 py-2 text-center text-emerald-300"
+                      >
                         Material (1-2)
                       </th>
-                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-sky-400 px-2 py-2 text-center text-sky-300">
+                      <th
+                        colSpan={3}
+                        className="border-b border-r border-slate-700/70 border-t-[3px] border-t-sky-400 bg-slate-900 dark:bg-slate-950 px-2.5 py-2 text-center text-sky-300"
+                      >
                         Material (1-1)
                       </th>
-                      <th rowSpan={2} className="border-l border-slate-700 px-2.5 py-2.5 text-center whitespace-nowrap">
+                      <th
+                        rowSpan={2}
+                        className="border-b border-slate-700/70 bg-slate-900 dark:bg-slate-950 px-2.5 py-3 text-center align-middle text-white whitespace-nowrap"
+                      >
                         Aksi
                       </th>
                     </tr>
-                    <tr className="border-b bg-muted/80 backdrop-blur text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
-                      <th className="px-2 py-1.5 text-right">Satuan</th>
-                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+                    <tr className="text-[10px] font-bold uppercase tracking-wider">
+                      <th className="border-b border-l border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        QTT
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        Satuan
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-900 dark:text-white">
+                        Jumlah
+                      </th>
 
-                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
-                      <th className="px-2 py-1.5 text-right">Satuan</th>
-                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+                      <th className="border-b border-l border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        QTT
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        Satuan
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-900 dark:text-white">
+                        Jumlah
+                      </th>
 
-                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
-                      <th className="px-2 py-1.5 text-right">Satuan</th>
-                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+                      <th className="border-b border-l border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        QTT
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        Satuan
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-900 dark:text-white">
+                        Jumlah
+                      </th>
 
-                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
-                      <th className="px-2 py-1.5 text-right">Satuan</th>
-                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+                      <th className="border-b border-l border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        QTT
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-600 dark:text-slate-300">
+                        Satuan
+                      </th>
+                      <th className="border-b border-border bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-right text-slate-900 dark:text-white">
+                        Jumlah
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
