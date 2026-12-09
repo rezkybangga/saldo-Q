@@ -893,28 +893,42 @@ export default function DocumentsPage() {
           </CardContent>
         </Card>
 
-        {/* Studio-Grade Editorial Paper Preview (1:1 with A4 Print) */}
-        {previewDoc && (
-          <div className="mx-auto max-w-4xl rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm">
-            {/* Subtle Preview Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-6 py-3 rounded-t-xl">
-              <div className="text-xs font-medium text-slate-600">
-                Pratinjau Dokumen &middot;{' '}
-                <span className="font-mono font-semibold text-[#1b365d]">{previewDoc.doc_number}</span>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => printInvoicePDF(previewDoc, companySettings, directorName)}>
-                  <Printer className="h-4 w-4" />
-                  Cetak / Simpan PDF
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setPreviewDoc(null)}>
-                  Tutup
-                </Button>
-              </div>
-            </div>
+      </div>
 
-            {/* Paper Surface */}
-            <div className="p-6 sm:p-10 space-y-7">
+      {/* Modal Pop Up Pratinjau / PDF Dokumen */}
+      <Dialog
+        open={Boolean(previewDoc)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewDoc(null);
+        }}
+      >
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto bg-white text-slate-700 p-0 gap-0 border-slate-200">
+          {previewDoc && (
+            <>
+              {/* Sticky Popup Preview Action Bar */}
+              <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/95 backdrop-blur-sm px-6 py-3.5 pr-14">
+                <DialogHeader className="space-y-0.5 pr-0">
+                  <DialogTitle className="text-sm font-bold text-[#1b365d]">
+                    Pratinjau {previewDoc.doc_type} &middot;{' '}
+                    <span className="font-mono">{previewDoc.doc_number}</span>
+                  </DialogTitle>
+                  <DialogDescription className="text-[11px] text-slate-500">
+                    {previewDoc.recipient_name} &middot; {formatDateID(previewDoc.doc_date)}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" onClick={() => printInvoicePDF(previewDoc, companySettings, directorName)}>
+                    <Printer className="h-4 w-4" />
+                    Cetak / Simpan PDF
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setPreviewDoc(null)}>
+                    Tutup
+                  </Button>
+                </div>
+              </div>
+
+              {/* Paper Surface */}
+              <div className="p-6 sm:p-10 space-y-7">
               {/* Letterhead */}
               <div className="flex flex-wrap items-start justify-between gap-6 border-b-[1.5px] border-[#1b365d] pb-6">
                 <div className="flex items-start gap-3.5 max-w-md">
@@ -1258,9 +1272,10 @@ export default function DocumentsPage() {
                 </div>
               </div>
             </div>
-          </div>
-        )}
-      </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Create / Edit Document */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
