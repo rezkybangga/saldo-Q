@@ -7,13 +7,17 @@ import {
   Download,
   Edit3,
   FileSpreadsheet,
+  LayoutList,
   Plus,
   Printer,
+  Search,
+  Table2,
   Trash2,
+  Truck,
   Upload,
 } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
-import { formatNumberID, formatRupiah, todayISO } from '@/lib/format';
+import { formatDateID, formatNumberID, formatRupiah, todayISO } from '@/lib/format';
 import { printDeliveryReportPDF } from '@/lib/deliveryPdfPrint';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
@@ -205,6 +209,7 @@ export default function DeliveriesPage() {
   const [endDate, setEndDate] = useState('2026-08-31');
   const [filterMaterial, setFilterMaterial] = useState('');
   const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState('list'); // 'list' | 'matrix'
 
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState({
@@ -724,256 +729,503 @@ export default function DeliveriesPage() {
           </Card>
         </div>
 
-        {/* Search & Material Filter + Spreadsheet Table */}
-        <Card>
-          <CardContent className="p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-2 flex-1 min-w-[240px]">
+        {/* Search & Material Filter + Professional Delivery List */}
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3.5">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <div className="relative max-w-xs flex-1 min-w-[200px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  className="max-w-xs"
+                  className="pl-9 h-9 bg-background"
                   placeholder="Cari keterangan, driver, plat nomor..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-                <select
-                  className="flex h-10 rounded-xl border border-input bg-background px-3 py-2 text-sm"
-                  value={filterMaterial}
-                  onChange={(e) => setFilterMaterial(e.target.value)}
-                >
-                  <option value="">Semua Jenis Material</option>
-                  <option value="ABU_BATU">ABU BATU</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="SPLIT_12">(1-2)</option>
-                  <option value="SPLIT_11">(1-1)</option>
-                </select>
               </div>
-              <div className="text-xs text-muted-foreground">
-                Geser tabel ke kanan jika di layar kecil untuk melihat semua kolom material.
-              </div>
+              <select
+                className="flex h-9 rounded-xl border border-input bg-background px-3 py-1.5 text-xs font-semibold"
+                value={filterMaterial}
+                onChange={(e) => setFilterMaterial(e.target.value)}
+              >
+                <option value="">Semua Jenis Material</option>
+                <option value="ABU_BATU">ABU BATU</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="SPLIT_12">Material (1-2)</option>
+                <option value="SPLIT_11">Material (1-1)</option>
+              </select>
             </div>
 
-            {/* Exact Multi-level Grouped Spreadsheet Table matching User's Image */}
-            <div className="max-h-[70vh] overflow-auto rounded-xl border">
-              <table className="w-full border-collapse text-xs">
-                <thead className="sticky top-0 z-10">
-                  <tr>
-                    <th
-                      colSpan={18}
-                      className="border border-slate-400/70 bg-sky-100 dark:bg-slate-800 px-3 py-1.5 text-center text-sm font-black uppercase tracking-wide text-slate-900 dark:text-slate-100"
-                    >
-                      {companySettings.company_name || 'CV. TELAGA ARTA BARAKA'}
-                    </th>
-                  </tr>
-                  <tr>
-                    <th
-                      colSpan={18}
-                      className="border border-slate-400/70 bg-emerald-100 dark:bg-slate-700/80 px-3 py-1 text-center text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100"
-                    >
-                      DATA PENGIRIMAN — {activePeriodLabel}
-                    </th>
-                  </tr>
-                  <tr className="text-[11px] font-extrabold text-slate-950">
-                    <th rowSpan={3} className="border border-slate-500/70 bg-yellow-300 px-2 py-1.5 text-center w-10">
-                      NO
-                    </th>
-                    <th rowSpan={3} className="border border-slate-500/70 bg-yellow-300 px-2.5 py-1.5 text-center whitespace-nowrap">
-                      TANGGAL
-                    </th>
-                    <th rowSpan={3} className="border border-slate-500/70 bg-yellow-300 px-3 py-1.5 text-center min-w-[150px]">
-                      KETERANGAN
-                    </th>
-                    <th rowSpan={3} className="border border-slate-500/70 bg-yellow-300 px-2.5 py-1.5 text-center whitespace-nowrap">
-                      PLAT
-                    </th>
-                    <th className="border border-slate-500/70 bg-yellow-300 px-2 py-1 text-center whitespace-nowrap">
-                      UNIT
-                    </th>
-                    <th colSpan={12} className="border border-slate-500/70 bg-yellow-300 px-2 py-1 text-center">
-                      JENIS MATERIAL
-                    </th>
-                    <th rowSpan={3} className="border border-slate-500/70 bg-yellow-300 px-2 py-1.5 text-center whitespace-nowrap">
-                      AKSI
-                    </th>
-                  </tr>
-                  <tr className="text-[11px] font-extrabold">
-                    <th rowSpan={2} className="border border-slate-500/70 bg-yellow-300 px-2 py-1 text-center text-slate-950 whitespace-nowrap">
-                      M3 / TON
-                    </th>
-                    <th colSpan={2} className="border border-slate-500/70 bg-orange-500 px-2 py-1 text-center text-white">
-                      ABU BATU
-                    </th>
-                    <th rowSpan={2} className="border border-slate-500/70 bg-yellow-300 px-2 py-1 text-center text-slate-950">
-                      JUMLAH
-                    </th>
-                    <th colSpan={2} className="border border-slate-500/70 bg-red-500 px-2 py-1 text-center text-white">
-                      MEDIUM
-                    </th>
-                    <th rowSpan={2} className="border border-slate-500/70 bg-yellow-300 px-2 py-1 text-center text-slate-950">
-                      JUMLAH
-                    </th>
-                    <th colSpan={2} className="border border-slate-500/70 bg-emerald-600 px-2 py-1 text-center text-white">
-                      (1-2)
-                    </th>
-                    <th rowSpan={2} className="border border-slate-500/70 bg-yellow-300 px-2 py-1 text-center text-slate-950">
-                      JUMLAH
-                    </th>
-                    <th colSpan={2} className="border border-slate-500/70 bg-sky-400 px-2 py-1 text-center text-slate-950">
-                      (1-1)
-                    </th>
-                    <th rowSpan={2} className="border border-slate-500/70 bg-yellow-300 px-2 py-1 text-center text-slate-950">
-                      JUMLAH
-                    </th>
-                  </tr>
-                  <tr className="text-[10px] font-extrabold text-slate-950">
-                    <th className="border border-slate-500/70 bg-yellow-200 px-2 py-1 text-center">QTT</th>
-                    <th className="border border-slate-500/70 bg-sky-100 px-2 py-1 text-center">SATUAN</th>
-                    <th className="border border-slate-500/70 bg-yellow-200 px-2 py-1 text-center">QTT</th>
-                    <th className="border border-slate-500/70 bg-sky-100 px-2 py-1 text-center">SATUAN</th>
-                    <th className="border border-slate-500/70 bg-yellow-200 px-2 py-1 text-center">QTT</th>
-                    <th className="border border-slate-500/70 bg-sky-100 px-2 py-1 text-center">SATUAN</th>
-                    <th className="border border-slate-500/70 bg-yellow-200 px-2 py-1 text-center">QTT</th>
-                    <th className="border border-slate-500/70 bg-sky-100 px-2 py-1 text-center">SATUAN</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.length === 0 ? (
-                    <tr>
-                      <td colSpan={18} className="border px-4 py-10 text-center text-muted-foreground">
-                        Belum ada catatan pengiriman pada periode ini. Klik <strong>+ Catat Pengiriman</strong> atau{' '}
-                        <strong>Impor Excel / TSV</strong> untuk mulai mencatat.
-                      </td>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-xl border bg-background p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                    viewMode === 'list'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <LayoutList className="h-3.5 w-3.5" />
+                  Ringkas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('matrix')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                    viewMode === 'matrix'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Table2 className="h-3.5 w-3.5" />
+                  Matriks 4 Material
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <CardContent className="p-0">
+            {viewMode === 'list' ? (
+              /* MODERN ENTERPRISE LIST TABLE (DEFAULT) */
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/35 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <th className="w-12 px-4 py-3 text-center">No</th>
+                      <th className="px-4 py-3 text-left">Pengiriman &amp; Tanggal</th>
+                      <th className="px-4 py-3 text-left">Armada &amp; Unit</th>
+                      <th className="px-4 py-3 text-left">Rincian Material</th>
+                      <th className="px-4 py-3 text-right">Total QTT</th>
+                      <th className="px-4 py-3 text-right">Total Nilai</th>
+                      <th className="w-24 px-4 py-3 text-center">Aksi</th>
                     </tr>
-                  ) : (
-                    items.map((r) => (
-                      <tr key={r.id} className="hover:bg-muted/40 transition-colors">
-                        <td className="border px-2 py-1.5 text-center font-mono text-muted-foreground tabular-nums">
-                          {r.row_no}
-                        </td>
-                        <td className="border px-2.5 py-1.5 text-center whitespace-nowrap tabular-nums">
-                          {r.delivery_date}
-                        </td>
-                        <td className="border px-2.5 py-1.5 font-semibold whitespace-nowrap">
-                          <div>{r.description}</div>
-                          {r.notes && <div className="text-[10px] font-normal text-muted-foreground">{r.notes}</div>}
-                        </td>
-                        <td className="border px-2.5 py-1.5 text-center font-mono font-bold whitespace-nowrap">
-                          {r.plate_number || '-'}
-                        </td>
-                        <td className="border px-2 py-1.5 text-center font-semibold whitespace-nowrap">
-                          {r.unit || 'TON'}
-                        </td>
-
-                        {/* ABU BATU */}
-                        <td className="border px-2 py-1.5 text-right tabular-nums">
-                          {r.abu_batu_qty > 0 ? formatNumberID(r.abu_batu_qty) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
-                          {r.abu_batu_price > 0 ? formatRupiah(r.abu_batu_price) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap bg-orange-500/5">
-                          {r.abu_batu_total > 0 ? formatRupiah(r.abu_batu_total) : 'Rp -'}
-                        </td>
-
-                        {/* MEDIUM */}
-                        <td className="border px-2 py-1.5 text-right tabular-nums">
-                          {r.medium_qty > 0 ? formatNumberID(r.medium_qty) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
-                          {r.medium_price > 0 ? formatRupiah(r.medium_price) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap bg-red-500/5">
-                          {r.medium_total > 0 ? formatRupiah(r.medium_total) : 'Rp -'}
-                        </td>
-
-                        {/* (1-2) */}
-                        <td className="border px-2 py-1.5 text-right tabular-nums">
-                          {r.split12_qty > 0 ? formatNumberID(r.split12_qty) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
-                          {r.split12_price > 0 ? formatRupiah(r.split12_price) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap bg-emerald-500/5">
-                          {r.split12_total > 0 ? formatRupiah(r.split12_total) : 'Rp -'}
-                        </td>
-
-                        {/* (1-1) */}
-                        <td className="border px-2 py-1.5 text-right tabular-nums">
-                          {r.split11_qty > 0 ? formatNumberID(r.split11_qty) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
-                          {r.split11_price > 0 ? formatRupiah(r.split11_price) : ''}
-                        </td>
-                        <td className="border px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap bg-sky-500/5">
-                          {r.split11_total > 0 ? formatRupiah(r.split11_total) : 'Rp -'}
-                        </td>
-
-                        <td className="border px-1.5 py-1 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center gap-0.5">
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7"
-                              onClick={() => openEdit(r)}
-                              title="Edit catatan pengiriman"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                              onClick={() => handleDelete(r.id)}
-                              title="Hapus"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {items.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="px-6 py-14 text-center">
+                          <div className="mx-auto max-w-sm space-y-2">
+                            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                              <ClipboardList className="h-5 w-5" />
+                            </div>
+                            <div className="text-sm font-bold">Belum ada data pengiriman</div>
+                            <p className="text-xs text-muted-foreground">
+                              Klik <strong>+ Catat Pengiriman</strong> atau <strong>Impor Excel / TSV</strong> untuk
+                              menambahkan catatan pengiriman pada periode ini.
+                            </p>
                           </div>
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ) : (
+                      items.map((r) => {
+                        const rowTotalQty =
+                          Number(r.abu_batu_qty || 0) +
+                          Number(r.medium_qty || 0) +
+                          Number(r.split12_qty || 0) +
+                          Number(r.split11_qty || 0);
 
-                  {items.length > 0 && (
-                    <tr className="bg-muted font-extrabold">
-                      <td colSpan={5} className="border px-3 py-2 text-right uppercase">
-                        TOTAL ({items.length} RITASE)
-                      </td>
-                      <td className="border px-2 py-2 text-right tabular-nums">
-                        {formatNumberID(summary.abu_batu_qty)}
-                      </td>
-                      <td className="border px-2 py-2" />
-                      <td className="border px-2 py-2 text-right tabular-nums whitespace-nowrap text-orange-700 dark:text-orange-300">
-                        {formatRupiah(summary.abu_batu_total)}
-                      </td>
-                      <td className="border px-2 py-2 text-right tabular-nums">
-                        {formatNumberID(summary.medium_qty)}
-                      </td>
-                      <td className="border px-2 py-2" />
-                      <td className="border px-2 py-2 text-right tabular-nums whitespace-nowrap text-red-700 dark:text-red-300">
-                        {formatRupiah(summary.medium_total)}
-                      </td>
-                      <td className="border px-2 py-2 text-right tabular-nums">
-                        {formatNumberID(summary.split12_qty)}
-                      </td>
-                      <td className="border px-2 py-2" />
-                      <td className="border px-2 py-2 text-right tabular-nums whitespace-nowrap text-emerald-700 dark:text-emerald-300">
-                        {formatRupiah(summary.split12_total)}
-                      </td>
-                      <td className="border px-2 py-2 text-right tabular-nums">
-                        {formatNumberID(summary.split11_qty)}
-                      </td>
-                      <td className="border px-2 py-2" />
-                      <td className="border px-2 py-2 text-right tabular-nums whitespace-nowrap text-sky-700 dark:text-sky-300">
-                        {formatRupiah(summary.split11_total)}
-                      </td>
-                      <td className="border px-2 py-2" />
+                        const rowMaterials = [
+                          r.abu_batu_qty > 0 || r.abu_batu_total > 0
+                            ? {
+                                label: 'ABU BATU',
+                                qty: r.abu_batu_qty,
+                                price: r.abu_batu_price,
+                                total: r.abu_batu_total,
+                                dot: 'bg-amber-500',
+                                pill: 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+                              }
+                            : null,
+                          r.medium_qty > 0 || r.medium_total > 0
+                            ? {
+                                label: 'MEDIUM',
+                                qty: r.medium_qty,
+                                price: r.medium_price,
+                                total: r.medium_total,
+                                dot: 'bg-rose-500',
+                                pill: 'border-rose-500/25 bg-rose-500/10 text-rose-800 dark:text-rose-300',
+                              }
+                            : null,
+                          r.split12_qty > 0 || r.split12_total > 0
+                            ? {
+                                label: '(1-2)',
+                                qty: r.split12_qty,
+                                price: r.split12_price,
+                                total: r.split12_total,
+                                dot: 'bg-emerald-500',
+                                pill: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+                              }
+                            : null,
+                          r.split11_qty > 0 || r.split11_total > 0
+                            ? {
+                                label: '(1-1)',
+                                qty: r.split11_qty,
+                                price: r.split11_price,
+                                total: r.split11_total,
+                                dot: 'bg-sky-500',
+                                pill: 'border-sky-500/25 bg-sky-500/10 text-sky-800 dark:text-sky-300',
+                              }
+                            : null,
+                        ].filter(Boolean);
+
+                        return (
+                          <tr key={r.id} className="group hover:bg-muted/30 transition-colors">
+                            <td className="px-4 py-3.5 text-center font-mono text-xs text-muted-foreground tabular-nums">
+                              {r.row_no}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <div className="font-bold text-foreground">{r.description}</div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                  <Calendar className="h-3 w-3" />
+                                  {formatDateID(r.delivery_date)}
+                                </span>
+                                {r.notes && (
+                                  <span className="truncate max-w-[220px] text-[11px] italic">&bull; {r.notes}</span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 px-2.5 py-1 font-mono text-xs font-extrabold tracking-wide text-slate-800 dark:text-slate-100">
+                                  <Truck className="h-3.5 w-3.5 text-primary" />
+                                  {r.plate_number || 'Tanpa Plat'}
+                                </span>
+                                <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                  {r.unit || 'TON'}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <div className="flex flex-col gap-1.5">
+                                {rowMaterials.map((m) => (
+                                  <div
+                                    key={m.label}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/80 px-2.5 py-1.5 text-xs"
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <span
+                                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${m.pill}`}
+                                      >
+                                        <span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
+                                        {m.label}
+                                      </span>
+                                      <span className="font-semibold tabular-nums text-foreground">
+                                        {formatNumberID(m.qty)} {r.unit || 'TON'}
+                                      </span>
+                                      {m.price > 0 && (
+                                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                                          &times; {formatRupiah(m.price)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="font-bold tabular-nums text-foreground">
+                                      {formatRupiah(m.total)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                              <div className="font-bold tabular-nums">{formatNumberID(rowTotalQty)}</div>
+                              <div className="text-[10px] font-semibold uppercase text-muted-foreground">
+                                {r.unit || 'TON'}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                              <div className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                {formatRupiah(r.grand_total)}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8 rounded-lg hover:bg-primary/10 hover:text-primary"
+                                  onClick={() => openEdit(r)}
+                                  title="Edit catatan pengiriman"
+                                >
+                                  <Edit3 className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8 rounded-lg text-destructive hover:bg-destructive/10"
+                                  onClick={() => handleDelete(r.id)}
+                                  title="Hapus"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+
+                {items.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/35 px-4 py-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-3 text-muted-foreground tabular-nums">
+                      <span>
+                        Total Ritase: <strong className="text-foreground">{items.length}</strong>
+                      </span>
+                      <span>&bull;</span>
+                      <span>
+                        Total QTT: <strong className="text-foreground">{formatNumberID(summary.total_qty)}</strong>
+                      </span>
+                      {summary.abu_batu_total > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full bg-amber-500" />
+                          Abu Batu: <strong className="text-foreground">{formatNumberID(summary.abu_batu_qty)}</strong>
+                        </span>
+                      )}
+                      {summary.medium_total > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full bg-rose-500" />
+                          Medium: <strong className="text-foreground">{formatNumberID(summary.medium_qty)}</strong>
+                        </span>
+                      )}
+                      {summary.split12_total > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                          (1-2): <strong className="text-foreground">{formatNumberID(summary.split12_qty)}</strong>
+                        </span>
+                      )}
+                      {summary.split11_total > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full bg-sky-500" />
+                          (1-1): <strong className="text-foreground">{formatNumberID(summary.split11_qty)}</strong>
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Grand Total:
+                      </span>
+                      <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        {formatRupiah(summary.grand_total)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* SLEEK EXECUTIVE MATRIX TABLE (4 MATERIALS SIDE-BY-SIDE, MODERN SLATE DESIGN) */
+              <div className="max-h-[70vh] overflow-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead className="sticky top-0 z-10 bg-card shadow-sm">
+                    <tr className="border-b bg-slate-900 text-slate-100 dark:bg-slate-950 text-[10px] font-bold uppercase tracking-wider">
+                      <th rowSpan={2} className="px-2.5 py-2.5 text-center w-10">
+                        No
+                      </th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left whitespace-nowrap">
+                        Tanggal
+                      </th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left min-w-[150px]">
+                        Keterangan
+                      </th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-center whitespace-nowrap">
+                        Plat
+                      </th>
+                      <th rowSpan={2} className="px-2.5 py-2.5 text-center whitespace-nowrap">
+                        Unit
+                      </th>
+                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-amber-400 px-2 py-2 text-center text-amber-300">
+                        Abu Batu
+                      </th>
+                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-rose-400 px-2 py-2 text-center text-rose-300">
+                        Medium
+                      </th>
+                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-emerald-400 px-2 py-2 text-center text-emerald-300">
+                        Material (1-2)
+                      </th>
+                      <th colSpan={3} className="border-l border-slate-700 border-t-2 border-t-sky-400 px-2 py-2 text-center text-sky-300">
+                        Material (1-1)
+                      </th>
+                      <th rowSpan={2} className="border-l border-slate-700 px-2.5 py-2.5 text-center whitespace-nowrap">
+                        Aksi
+                      </th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    <tr className="border-b bg-muted/80 backdrop-blur text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
+                      <th className="px-2 py-1.5 text-right">Satuan</th>
+                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+
+                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
+                      <th className="px-2 py-1.5 text-right">Satuan</th>
+                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+
+                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
+                      <th className="px-2 py-1.5 text-right">Satuan</th>
+                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+
+                      <th className="border-l border-border/60 px-2 py-1.5 text-right">QTT</th>
+                      <th className="px-2 py-1.5 text-right">Satuan</th>
+                      <th className="px-2 py-1.5 text-right text-foreground">Jumlah</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {items.length === 0 ? (
+                      <tr>
+                        <td colSpan={18} className="px-4 py-12 text-center text-muted-foreground">
+                          Belum ada catatan pengiriman pada periode ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      items.map((r) => (
+                        <tr key={r.id} className="hover:bg-muted/35 transition-colors">
+                          <td className="px-2.5 py-2.5 text-center font-mono text-muted-foreground tabular-nums">
+                            {r.row_no}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-muted-foreground">
+                            {r.delivery_date}
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold whitespace-nowrap">
+                            <div>{r.description}</div>
+                            {r.notes && <div className="text-[10px] font-normal text-muted-foreground">{r.notes}</div>}
+                          </td>
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                            <span className="rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-[11px] font-bold">
+                              {r.plate_number || '—'}
+                            </span>
+                          </td>
+                          <td className="px-2.5 py-2.5 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                            {r.unit || 'TON'}
+                          </td>
+
+                          {/* ABU BATU */}
+                          <td className="border-l border-border/50 px-2 py-2.5 text-right tabular-nums">
+                            {r.abu_batu_qty > 0 ? formatNumberID(r.abu_batu_qty) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
+                            {r.abu_batu_price > 0 ? formatRupiah(r.abu_batu_price) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
+                            {r.abu_batu_total > 0 ? (
+                              <span className="text-amber-700 dark:text-amber-300">{formatRupiah(r.abu_batu_total)}</span>
+                            ) : (
+                              <span className="text-muted-foreground/40 font-normal">—</span>
+                            )}
+                          </td>
+
+                          {/* MEDIUM */}
+                          <td className="border-l border-border/50 px-2 py-2.5 text-right tabular-nums">
+                            {r.medium_qty > 0 ? formatNumberID(r.medium_qty) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
+                            {r.medium_price > 0 ? formatRupiah(r.medium_price) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
+                            {r.medium_total > 0 ? (
+                              <span className="text-rose-700 dark:text-rose-300">{formatRupiah(r.medium_total)}</span>
+                            ) : (
+                              <span className="text-muted-foreground/40 font-normal">—</span>
+                            )}
+                          </td>
+
+                          {/* (1-2) */}
+                          <td className="border-l border-border/50 px-2 py-2.5 text-right tabular-nums">
+                            {r.split12_qty > 0 ? formatNumberID(r.split12_qty) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
+                            {r.split12_price > 0 ? formatRupiah(r.split12_price) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
+                            {r.split12_total > 0 ? (
+                              <span className="text-emerald-700 dark:text-emerald-300">{formatRupiah(r.split12_total)}</span>
+                            ) : (
+                              <span className="text-muted-foreground/40 font-normal">—</span>
+                            )}
+                          </td>
+
+                          {/* (1-1) */}
+                          <td className="border-l border-border/50 px-2 py-2.5 text-right tabular-nums">
+                            {r.split11_qty > 0 ? formatNumberID(r.split11_qty) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">
+                            {r.split11_price > 0 ? formatRupiah(r.split11_price) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
+                            {r.split11_total > 0 ? (
+                              <span className="text-sky-700 dark:text-sky-300">{formatRupiah(r.split11_total)}</span>
+                            ) : (
+                              <span className="text-muted-foreground/40 font-normal">—</span>
+                            )}
+                          </td>
+
+                          <td className="border-l border-border/50 px-2 py-2 text-center whitespace-nowrap">
+                            <div className="inline-flex items-center gap-0.5">
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7"
+                                onClick={() => openEdit(r)}
+                                title="Edit catatan pengiriman"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                                onClick={() => handleDelete(r.id)}
+                                title="Hapus"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+
+                    {items.length > 0 && (
+                      <tr className="border-t-2 bg-muted/60 font-extrabold">
+                        <td colSpan={5} className="px-3 py-2.5 text-right text-[11px] uppercase tracking-wider">
+                          Total ({items.length} Ritase)
+                        </td>
+                        <td className="border-l border-border/60 px-2 py-2.5 text-right tabular-nums">
+                          {formatNumberID(summary.abu_batu_qty)}
+                        </td>
+                        <td className="px-2 py-2.5" />
+                        <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-amber-700 dark:text-amber-300">
+                          {formatRupiah(summary.abu_batu_total)}
+                        </td>
+                        <td className="border-l border-border/60 px-2 py-2.5 text-right tabular-nums">
+                          {formatNumberID(summary.medium_qty)}
+                        </td>
+                        <td className="px-2 py-2.5" />
+                        <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-rose-700 dark:text-rose-300">
+                          {formatRupiah(summary.medium_total)}
+                        </td>
+                        <td className="border-l border-border/60 px-2 py-2.5 text-right tabular-nums">
+                          {formatNumberID(summary.split12_qty)}
+                        </td>
+                        <td className="px-2 py-2.5" />
+                        <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-emerald-700 dark:text-emerald-300">
+                          {formatRupiah(summary.split12_total)}
+                        </td>
+                        <td className="border-l border-border/60 px-2 py-2.5 text-right tabular-nums">
+                          {formatNumberID(summary.split11_qty)}
+                        </td>
+                        <td className="px-2 py-2.5" />
+                        <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-sky-700 dark:text-sky-300">
+                          {formatRupiah(summary.split11_total)}
+                        </td>
+                        <td className="border-l border-border/60 px-2 py-2.5" />
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

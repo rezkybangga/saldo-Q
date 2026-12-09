@@ -32,7 +32,7 @@ function fmtRpOrBlank(n) {
 
 function fmtRpOrDash(n) {
   const num = Number(n || 0);
-  return num > 0 ? formatRupiah(num) : 'Rp -';
+  return num > 0 ? formatRupiah(num) : '—';
 }
 
 export function printDeliveryReportPDF({
@@ -151,23 +151,22 @@ export function printDeliveryReportPDF({
     table.grid thead { display: table-header-group; }
     table.grid tr { page-break-inside: avoid; }
     table.grid th, table.grid td {
-      border: 1px solid #475569;
-      padding: 3px 4px;
+      border: 1px solid #cbd5e1;
+      padding: 4px 5px;
       vertical-align: middle;
     }
-    .bg-banner-top { background: #cfe2f3; font-size: 10px; font-weight: 900; text-align: center; text-transform: uppercase; }
-    .bg-banner-sub { background: #d9ead3; font-size: 9px; font-weight: 800; text-align: center; text-transform: uppercase; }
-    .bg-yellow { background: #fef08a; font-weight: 800; text-align: center; }
-    .bg-orange { background: #ed7d31; color: #ffffff; font-weight: 800; text-align: center; }
-    .bg-red { background: #ef4444; color: #ffffff; font-weight: 800; text-align: center; }
-    .bg-green { background: #70ad47; color: #ffffff; font-weight: 800; text-align: center; }
-    .bg-sky { background: #00b0f0; color: #0f172a; font-weight: 800; text-align: center; }
-    .bg-sub { background: #dbeafe; font-weight: 700; text-align: center; }
+    .th-dark { background: #0f172a; color: #f8fafc; font-weight: 800; text-align: center; text-transform: uppercase; letter-spacing: 0.3px; }
+    .th-abu { background: #1e293b; color: #fcd34d; font-weight: 800; text-align: center; border-top: 2.5px solid #f59e0b; }
+    .th-med { background: #1e293b; color: #fda4af; font-weight: 800; text-align: center; border-top: 2.5px solid #f43f5e; }
+    .th-s12 { background: #1e293b; color: #6ee7b7; font-weight: 800; text-align: center; border-top: 2.5px solid #10b981; }
+    .th-s11 { background: #1e293b; color: #7dd3fc; font-weight: 800; text-align: center; border-top: 2.5px solid #0ea5e9; }
+    .th-sub { background: #f1f5f9; color: #334155; font-weight: 700; text-align: center; font-size: 7px; text-transform: uppercase; }
+    table.grid tbody tr:nth-child(even) { background: #f8fafc; }
     .total-row td {
-      background: #e2e8f0;
+      background: #e2e8f0 !important;
       font-weight: 800;
-      border-top: 2px solid #0f172a;
-      border-bottom: 2px solid #0f172a;
+      border-top: 1.8px solid #0f172a;
+      border-bottom: 1.8px solid #0f172a;
     }
     .c { text-align: center; }
     .r { text-align: right; }
@@ -217,39 +216,29 @@ export function printDeliveryReportPDF({
   <table class="grid">
     <thead>
       <tr>
-        <th colspan="17" class="bg-banner-top">${escHtml(companyName)}</th>
+        <th rowspan="2" class="th-dark" style="width:24px">No</th>
+        <th rowspan="2" class="th-dark" style="width:58px">Tanggal</th>
+        <th rowspan="2" class="th-dark">Keterangan</th>
+        <th rowspan="2" class="th-dark" style="width:64px">Plat</th>
+        <th rowspan="2" class="th-dark" style="width:38px">Unit</th>
+        <th colspan="3" class="th-abu">Abu Batu</th>
+        <th colspan="3" class="th-med">Medium</th>
+        <th colspan="3" class="th-s12">Material (1-2)</th>
+        <th colspan="3" class="th-s11">Material (1-1)</th>
       </tr>
       <tr>
-        <th colspan="17" class="bg-banner-sub">DATA PENGIRIMAN PERIODE ${escHtml(periodLabel)}</th>
-      </tr>
-      <tr>
-        <th rowspan="3" class="bg-yellow" style="width:24px">NO</th>
-        <th rowspan="3" class="bg-yellow" style="width:58px">TANGGAL</th>
-        <th rowspan="3" class="bg-yellow">KETERANGAN</th>
-        <th rowspan="3" class="bg-yellow" style="width:62px">PLAT</th>
-        <th class="bg-yellow" style="width:44px">UNIT</th>
-        <th colspan="12" class="bg-yellow">JENIS MATERIAL</th>
-      </tr>
-      <tr>
-        <th rowspan="2" class="bg-yellow">M3 / TON</th>
-        <th colspan="2" class="bg-orange">ABU BATU</th>
-        <th rowspan="2" class="bg-yellow">JUMLAH</th>
-        <th colspan="2" class="bg-red">MEDIUM</th>
-        <th rowspan="2" class="bg-yellow">JUMLAH</th>
-        <th colspan="2" class="bg-green">(1-2)</th>
-        <th rowspan="2" class="bg-yellow">JUMLAH</th>
-        <th colspan="2" class="bg-sky">(1-1)</th>
-        <th rowspan="2" class="bg-yellow">JUMLAH</th>
-      </tr>
-      <tr>
-        <th class="bg-yellow">QTT</th>
-        <th class="bg-sub">SATUAN</th>
-        <th class="bg-yellow">QTT</th>
-        <th class="bg-sub">SATUAN</th>
-        <th class="bg-yellow">QTT</th>
-        <th class="bg-sub">SATUAN</th>
-        <th class="bg-yellow">QTT</th>
-        <th class="bg-sub">SATUAN</th>
+        <th class="th-sub">QTT</th>
+        <th class="th-sub">Satuan</th>
+        <th class="th-sub">Jumlah</th>
+        <th class="th-sub">QTT</th>
+        <th class="th-sub">Satuan</th>
+        <th class="th-sub">Jumlah</th>
+        <th class="th-sub">QTT</th>
+        <th class="th-sub">Satuan</th>
+        <th class="th-sub">Jumlah</th>
+        <th class="th-sub">QTT</th>
+        <th class="th-sub">Satuan</th>
+        <th class="th-sub">Jumlah</th>
       </tr>
     </thead>
     <tbody>
