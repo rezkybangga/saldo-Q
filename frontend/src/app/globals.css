@@ -157,6 +157,19 @@
   animation: text-gradient-flow 5s ease infinite;
 }
 
+@keyframes loading-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-loading-slide {
+  animation: loading-slide 1.35s ease-in-out infinite;
+}
+
 .animate-caret-blink {
   animation: caret-blink 1s step-end infinite;
 }
