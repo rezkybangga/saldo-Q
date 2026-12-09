@@ -4,17 +4,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Calendar,
   ClipboardList,
-  Download,
   Edit3,
-  FileSpreadsheet,
   LayoutList,
   Plus,
   Printer,
+  RotateCcw,
   Search,
   Table2,
   Trash2,
   Truck,
-  Upload,
 } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { formatDateID, formatNumberID, formatRupiah, todayISO } from '@/lib/format';
@@ -46,103 +44,6 @@ function parseQtyInput(val) {
   const s = String(val).replace(/\s+/g, '').replace(',', '.');
   const n = Number(s);
   return Number.isFinite(n) && n > 0 ? n : 0;
-}
-
-function normalizeImportedDate(rawDate, defaultMonth = '2026-08') {
-  const s = String(rawDate || '').trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const m = s.match(/^(\d{1,2})[-/]([A-Za-z]{3})[-/](\d{2,4})$/);
-  if (m) {
-    const day = m[1].padStart(2, '0');
-    const [yr, mo] = (defaultMonth || '2026-08').split('-');
-    return `${yr}-${mo}-${day}`;
-  }
-  const mNum = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
-  if (mNum) {
-    const day = mNum[1].padStart(2, '0');
-    const mon = mNum[2].padStart(2, '0');
-    const yr = mNum[3].length === 2 ? `20${mNum[3]}` : mNum[3];
-    return `${yr}-${mon}-${day}`;
-  }
-  return '';
-}
-
-function parseDeliveryPaste(text, defaultMonth = '2026-08') {
-  const lines = String(text || '').split(/\r?\n/);
-  const rows = [];
-  let currentDate = `${defaultMonth || '2026-08'}-01`;
-
-  for (const rawLine of lines) {
-    if (!rawLine.trim()) continue;
-    const cols = rawLine.includes('\t')
-      ? rawLine.split('\t').map((c) => c.trim())
-      : rawLine.split('|').map((c) => c.trim()).filter((_, i, arr) => !(i === 0 && arr[0] === '') && !(i === arr.length - 1 && arr[arr.length - 1] === ''));
-
-    if (cols.length < 6) continue;
-    const joined = cols.join(' ').toUpperCase();
-    if (
-      joined.includes('KETERANGAN') ||
-      joined.includes('JENIS MATERIAL') ||
-      joined.includes('ABU BATU') ||
-      joined.includes('QTT')
-    ) {
-      continue;
-    }
-
-    const tgl = cols[1] || '';
-    const desc = cols[2] || '';
-    if (!desc || desc.toUpperCase().startsWith('TOTAL')) continue;
-
-    const normDate = normalizeImportedDate(tgl, defaultMonth);
-    if (normDate) currentDate = normDate;
-
-    const plate = (cols[3] || '').toUpperCase();
-    const unit = (cols[4] || 'TON').toUpperCase() || 'TON';
-
-    const abuQty = parseQtyInput(cols[5]);
-    const abuPrice = parseDecimalID(cols[6]);
-    const abuTotal = parseDecimalID(cols[7]);
-
-    const medQty = parseQtyInput(cols[8]);
-    const medPrice = parseDecimalID(cols[9]);
-    const medTotal = parseDecimalID(cols[10]);
-
-    const s12Qty = parseQtyInput(cols[11]);
-    const s12Price = parseDecimalID(cols[12]);
-    const s12Total = parseDecimalID(cols[13]);
-
-    const s11Qty = parseQtyInput(cols[14]);
-    const s11Price = parseDecimalID(cols[15]);
-    const s11Total = parseDecimalID(cols[16]);
-
-    const hasAny =
-      abuQty > 0 || abuTotal > 0 ||
-      medQty > 0 || medTotal > 0 ||
-      s12Qty > 0 || s12Total > 0 ||
-      s11Qty > 0 || s11Total > 0;
-    if (!hasAny) continue;
-
-    rows.push({
-      delivery_date: currentDate,
-      description: desc,
-      plate_number: plate,
-      unit,
-      abu_batu_qty: abuQty,
-      abu_batu_price: abuPrice,
-      abu_batu_total: abuTotal,
-      medium_qty: medQty,
-      medium_price: medPrice,
-      medium_total: medTotal,
-      split12_qty: s12Qty,
-      split12_price: s12Price,
-      split12_total: s12Total,
-      split11_qty: s11Qty,
-      split11_price: s11Price,
-      split11_total: s11Total,
-      notes: '',
-    });
-  }
-  return rows;
 }
 
 const EMPTY_FORM = {
@@ -203,10 +104,8 @@ const MATERIAL_CONFIG = [
 export default function DeliveriesPage() {
   const { companySettings } = useApp();
 
-  const [filterMode, setFilterMode] = useState('all'); // 'month' | 'range' | 'all'
-  const [selectedMonth, setSelectedMonth] = useState('2026-08');
-  const [startDate, setStartDate] = useState('2026-08-01');
-  const [endDate, setEndDate] = useState('2026-08-31');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [filterMaterial, setFilterMaterial] = useState('');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'matrix'
@@ -234,42 +133,22 @@ export default function DeliveriesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
 
-  const [importOpen, setImportOpen] = useState(false);
-  const [importText, setImportText] = useState('');
-  const [importMonth, setImportMonth] = useState('2026-08');
-  const [importing, setImporting] = useState(false);
-
   const activePeriodLabel =
-    filterMode === 'range'
-      ? startDate && endDate
-        ? startDate === endDate
-          ? startDate
-          : `${startDate} s/d ${endDate}`
-        : startDate
-        ? `Mulai ${startDate}`
-        : endDate
-        ? `s/d ${endDate}`
-        : 'Semua Periode'
-      : filterMode === 'month' && selectedMonth
-      ? selectedMonth
-      : 'Semua Periode';
-
-  const activePeriodSlug =
-    filterMode === 'range'
-      ? `${startDate || 'awal'}_sd_${endDate || 'akhir'}`
-      : filterMode === 'month' && selectedMonth
-      ? selectedMonth
-      : 'semua';
+    startDate && endDate
+      ? startDate === endDate
+        ? formatDateID(startDate)
+        : `${formatDateID(startDate)} s/d ${formatDateID(endDate)}`
+      : startDate
+      ? `Mulai ${formatDateID(startDate)}`
+      : endDate
+      ? `s/d ${formatDateID(endDate)}`
+      : 'Semua Tanggal';
 
   const loadDeliveries = useCallback(async () => {
     try {
       const params = new URLSearchParams();
-      if (filterMode === 'range') {
-        if (startDate) params.set('start_date', startDate);
-        if (endDate) params.set('end_date', endDate);
-      } else if (filterMode === 'month' && selectedMonth) {
-        params.set('month', selectedMonth);
-      }
+      if (startDate) params.set('start_date', startDate);
+      if (endDate) params.set('end_date', endDate);
       if (filterMaterial) params.set('material', filterMaterial);
       if (search) params.set('q', search);
 
@@ -281,7 +160,7 @@ export default function DeliveriesPage() {
     } catch {
       // handled
     }
-  }, [filterMode, selectedMonth, startDate, endDate, filterMaterial, search]);
+  }, [startDate, endDate, filterMaterial, search]);
 
   useEffect(() => {
     loadDeliveries();
@@ -305,12 +184,7 @@ export default function DeliveriesPage() {
     setEditingItem(null);
     setForm({
       ...EMPTY_FORM,
-      delivery_date:
-        filterMode === 'range' && startDate
-          ? startDate
-          : filterMode === 'month' && selectedMonth
-          ? `${selectedMonth}-01`
-          : todayISO(),
+      delivery_date: startDate || todayISO(),
     });
     setModalOpen(true);
   };
@@ -420,93 +294,6 @@ export default function DeliveriesPage() {
     }
   };
 
-  const parsedImport = parseDeliveryPaste(importText, importMonth);
-
-  const handleImportSubmit = async (e) => {
-    e.preventDefault();
-    if (parsedImport.length === 0) {
-      notifyAlert('error', 'Tidak ada baris pengiriman valid yang terbaca.', 'Impor Data Pengiriman');
-      return;
-    }
-    setImporting(true);
-    try {
-      await apiFetch('/api/deliveries/import', {
-        method: 'POST',
-        body: { rows: parsedImport },
-        notifySuccess: true,
-        successTitle: 'Impor Pengiriman Berhasil',
-      });
-      setImportOpen(false);
-      setImportText('');
-      await loadDeliveries();
-    } catch {
-      // handled
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const handleImportFile = (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => setImportText(String(reader.result || ''));
-    reader.readAsText(f, 'utf-8');
-  };
-
-  const exportCSV = () => {
-    const headers = [
-      'NO',
-      'TANGGAL',
-      'KETERANGAN',
-      'PLAT',
-      'UNIT',
-      'ABU_BATU_QTT',
-      'ABU_BATU_SATUAN',
-      'ABU_BATU_JUMLAH',
-      'MEDIUM_QTT',
-      'MEDIUM_SATUAN',
-      'MEDIUM_JUMLAH',
-      'SPLIT_1_2_QTT',
-      'SPLIT_1_2_SATUAN',
-      'SPLIT_1_2_JUMLAH',
-      'SPLIT_1_1_QTT',
-      'SPLIT_1_1_SATUAN',
-      'SPLIT_1_1_JUMLAH',
-      'GRAND_TOTAL',
-    ];
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = items.map((r) => [
-      r.row_no,
-      r.delivery_date,
-      esc(r.description),
-      esc(r.plate_number),
-      esc(r.unit),
-      r.abu_batu_qty || 0,
-      r.abu_batu_price || 0,
-      r.abu_batu_total || 0,
-      r.medium_qty || 0,
-      r.medium_price || 0,
-      r.medium_total || 0,
-      r.split12_qty || 0,
-      r.split12_price || 0,
-      r.split12_total || 0,
-      r.split11_qty || 0,
-      r.split11_price || 0,
-      r.split11_total || 0,
-      r.grand_total || 0,
-    ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `data-pengiriman-${activePeriodSlug}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    notifyAlert('success', 'File CSV data pengiriman berhasil diunduh!', 'Ekspor CSV');
-  };
-
   return (
     <ProtectedPage menuId="deliveries">
       <div className="space-y-5">
@@ -523,14 +310,6 @@ export default function DeliveriesPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-              <Upload className="h-4 w-4" />
-              Impor Excel / TSV
-            </Button>
-            <Button variant="outline" size="sm" onClick={exportCSV}>
-              <Download className="h-4 w-4" />
-              Ekspor CSV
-            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -553,108 +332,74 @@ export default function DeliveriesPage() {
           </div>
         </div>
 
-        {/* Period Filter Bar */}
+        {/* Date Range Filter Bar */}
         <Card>
-          <CardContent className="p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground mr-1">
-                  <Calendar className="h-4 w-4 text-primary" />
-                  Filter Periode:
-                </div>
-                <div className="inline-flex rounded-xl border bg-muted/40 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode('month')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      filterMode === 'month'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Per Bulan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode('range')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      filterMode === 'range'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Periode Tanggal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode('all')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      filterMode === 'all'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Semua Periode
-                  </button>
-                </div>
+          <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground mr-1">
+                <Calendar className="h-4 w-4 text-primary" />
+                Periode Tanggal:
               </div>
-              <div className="text-xs font-semibold text-muted-foreground tabular-nums">
-                Periode: <strong className="text-foreground">{activePeriodLabel}</strong> &bull; {items.length} ritase
-              </div>
-            </div>
-
-            {filterMode === 'month' && (
-              <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
-                <span className="text-xs font-semibold text-muted-foreground">Pilih Bulan:</span>
-                <Input
-                  type="month"
-                  className="w-44 h-9"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                />
+              <Input
+                type="date"
+                className="w-40 h-9"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                aria-label="Tanggal Mulai"
+              />
+              <span className="text-xs font-semibold text-muted-foreground">s/d</span>
+              <Input
+                type="date"
+                className="w-40 h-9"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                aria-label="Tanggal Akhir"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 text-xs"
+                onClick={() => {
+                  const d = todayISO();
+                  setStartDate(d);
+                  setEndDate(d);
+                }}
+              >
+                Hari Ini
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 text-xs"
+                onClick={() => {
+                  const now = new Date();
+                  const y = now.getFullYear();
+                  const m = String(now.getMonth() + 1).padStart(2, '0');
+                  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+                  setStartDate(`${y}-${m}-01`);
+                  setEndDate(`${y}-${m}-${lastDay}`);
+                }}
+              >
+                Bulan Ini
+              </Button>
+              {(startDate || endDate) && (
                 <Button
                   size="sm"
-                  variant={selectedMonth === '2026-08' ? 'default' : 'outline'}
-                  onClick={() => setSelectedMonth('2026-08')}
-                >
-                  Agustus 2026
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setSelectedMonth(todayISO().slice(0, 7))}>
-                  Bulan Ini
-                </Button>
-              </div>
-            )}
-
-            {filterMode === 'range' && (
-              <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
-                <span className="text-xs font-semibold text-muted-foreground">Dari:</span>
-                <Input
-                  type="date"
-                  className="w-40 h-9"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-                <span className="text-xs font-semibold text-muted-foreground">s/d</span>
-                <Input
-                  type="date"
-                  className="w-40 h-9"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 text-xs"
+                  variant="ghost"
+                  className="h-9 text-xs text-muted-foreground"
                   onClick={() => {
-                    const d = todayISO();
-                    setStartDate(d);
-                    setEndDate(d);
+                    setStartDate('');
+                    setEndDate('');
                   }}
                 >
-                  Hari Ini
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
+            <div className="text-xs font-semibold text-muted-foreground tabular-nums">
+              Periode: <strong className="text-foreground">{activePeriodLabel}</strong> &bull; {items.length} ritase
+            </div>
           </CardContent>
         </Card>
 
@@ -811,8 +556,8 @@ export default function DeliveriesPage() {
                             </div>
                             <div className="text-sm font-bold">Belum ada data pengiriman</div>
                             <p className="text-xs text-muted-foreground">
-                              Klik <strong>+ Catat Pengiriman</strong> atau <strong>Impor Excel / TSV</strong> untuk
-                              menambahkan catatan pengiriman pada periode ini.
+                              Klik <strong>+ Catat Pengiriman</strong> untuk menambahkan catatan pengiriman pada
+                              periode ini.
                             </p>
                           </div>
                         </td>
@@ -1458,55 +1203,6 @@ export default function DeliveriesPage() {
               </Button>
               <Button type="submit" disabled={submitting}>
                 {submitting ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Simpan Catatan Pengiriman'}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Import Excel / TSV Modal */}
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Impor Data Pengiriman dari Excel / TSV</DialogTitle>
-            <DialogDescription>
-              Salin langsung baris dari Excel (kolom NO, TANGGAL, KETERANGAN, PLAT, UNIT, ABU BATU [QTT, SATUAN, JUMLAH],
-              MEDIUM, (1-2), (1-1)) lalu tempel di bawah. Tanggal kosong akan otomatis mengikuti baris di atasnya.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleImportSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Bulan Default Impor</Label>
-                <Input type="month" value={importMonth} onChange={(e) => setImportMonth(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Upload File (.txt / .tsv)</Label>
-                <Input type="file" accept=".txt,.tsv" onChange={handleImportFile} />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Tempel Tabel dari Excel di Sini</Label>
-              <textarea
-                rows={7}
-                className="w-full rounded-xl border border-input bg-background p-3 font-mono text-xs"
-                placeholder={'1\t01-Aug-24\tAMP - Dani\tKB 8639 GP\tTON\t13,75\t85000\t1168750'}
-                value={importText}
-                onChange={(e) => setImportText(e.target.value)}
-              />
-            </div>
-            <div className="rounded-xl border bg-muted/40 px-3 py-2 text-xs font-semibold">
-              Terdeteksi: <span className="text-primary">{parsedImport.length} baris pengiriman valid</span> siap
-              diimpor.
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setImportOpen(false)}>
-                Batal
-              </Button>
-              <Button type="submit" disabled={importing || parsedImport.length === 0}>
-                <FileSpreadsheet className="h-4 w-4" />
-                {importing ? 'Mengimpor...' : `Impor ${parsedImport.length} Baris`}
               </Button>
             </div>
           </form>
