@@ -895,12 +895,12 @@ export default function DocumentsPage() {
 
         {/* Studio-Grade Editorial Paper Preview (1:1 with A4 Print) */}
         {previewDoc && (
-          <div className="mx-auto max-w-4xl rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-sm">
+          <div className="mx-auto max-w-4xl rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm">
             {/* Subtle Preview Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/70 px-6 py-3 rounded-t-xl">
-              <div className="text-xs font-medium text-zinc-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-6 py-3 rounded-t-xl">
+              <div className="text-xs font-medium text-slate-600">
                 Pratinjau Dokumen &middot;{' '}
-                <span className="font-mono font-semibold text-zinc-900">{previewDoc.doc_number}</span>
+                <span className="font-mono font-semibold text-[#1b365d]">{previewDoc.doc_number}</span>
               </div>
               <div className="flex gap-2">
                 <Button size="sm" onClick={() => printInvoicePDF(previewDoc, companySettings, directorName)}>
@@ -916,23 +916,23 @@ export default function DocumentsPage() {
             {/* Paper Surface */}
             <div className="p-6 sm:p-10 space-y-7">
               {/* Letterhead */}
-              <div className="flex flex-wrap items-start justify-between gap-6 border-b-[1.5px] border-zinc-900 pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-6 border-b-[1.5px] border-[#1b365d] pb-6">
                 <div className="flex items-start gap-3.5 max-w-md">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-zinc-900 text-sm font-bold tracking-wider text-white mt-0.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#1b365d] border-b-[3px] border-teal-500 text-sm font-bold tracking-wider text-white mt-0.5">
                     {getCompanyInitials(companySettings.company_name)}
                   </div>
                   <div>
-                    <h2 className="text-base font-bold uppercase tracking-wide text-zinc-950 leading-snug">
+                    <h2 className="text-base font-bold uppercase tracking-wide text-[#1b365d] leading-snug">
                       {companySettings.company_name || '-'}
                     </h2>
                     {companySettings.tagline && (
-                      <div className="text-[11px] text-zinc-500 mt-0.5">{companySettings.tagline}</div>
+                      <div className="text-[11px] text-teal-700 mt-0.5">{companySettings.tagline}</div>
                     )}
-                    <p className="mt-1.5 text-xs text-zinc-600 whitespace-pre-line leading-relaxed">
+                    <p className="mt-1.5 text-xs text-slate-600 whitespace-pre-line leading-relaxed">
                       {companySettings.address || '-'}
                     </p>
                     {(companySettings.phone || companySettings.email) && (
-                      <p className="text-xs text-zinc-600">
+                      <p className="text-xs text-slate-600">
                         {companySettings.phone ? `Telp. ${companySettings.phone}` : ''}
                         {companySettings.phone && companySettings.email ? '  ·  ' : ''}
                         {companySettings.email || ''}
@@ -942,24 +942,24 @@ export default function DocumentsPage() {
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <div className="text-2xl font-light uppercase tracking-[0.22em] text-zinc-950 leading-none">
+                  <div className="text-2xl font-light uppercase tracking-[0.22em] text-[#1b365d] leading-none">
                     {previewDoc.doc_type}
                   </div>
                   <div className="mt-3 space-y-1 text-xs">
                     <div className="flex sm:justify-end gap-3">
-                      <span className="text-zinc-500">No. Dokumen</span>
-                      <span className="font-mono font-semibold text-zinc-950">{previewDoc.doc_number}</span>
+                      <span className="text-slate-500">No. Dokumen</span>
+                      <span className="font-mono font-semibold text-slate-800">{previewDoc.doc_number}</span>
                     </div>
                     <div className="flex sm:justify-end gap-3">
-                      <span className="text-zinc-500">Tanggal</span>
-                      <span className="font-semibold text-zinc-950 tabular-nums">
+                      <span className="text-slate-500">Tanggal</span>
+                      <span className="font-semibold text-slate-800 tabular-nums">
                         {fmtShortDate(previewDoc.doc_date)}
                       </span>
                     </div>
                     {previewDoc.due_date && (
                       <div className="flex sm:justify-end gap-3">
-                        <span className="text-zinc-500">Jatuh Tempo</span>
-                        <span className="font-semibold text-zinc-950 tabular-nums">
+                        <span className="text-slate-500">Jatuh Tempo</span>
+                        <span className="font-semibold text-slate-800 tabular-nums">
                           {fmtShortDate(previewDoc.due_date)}
                         </span>
                       </div>
@@ -971,32 +971,32 @@ export default function DocumentsPage() {
               {/* Billing Band — Directly on paper, no rounded boxes */}
               <div className="flex flex-wrap items-start justify-between gap-6">
                 <div className="max-w-md space-y-1">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700">
                     Kepada Yth.
                   </div>
-                  <div className="text-sm font-bold uppercase text-zinc-950">{previewDoc.recipient_name}</div>
+                  <div className="text-sm font-bold uppercase text-slate-800">{previewDoc.recipient_name}</div>
                   {previewDoc.purchaser_name && (
-                    <div className="text-xs text-zinc-700">Up. {previewDoc.purchaser_name}</div>
+                    <div className="text-xs text-slate-600">Up. {previewDoc.purchaser_name}</div>
                   )}
                   {previewDoc.recipient_address && (
-                    <div className="text-xs text-zinc-600 whitespace-pre-line leading-relaxed">
+                    <div className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
                       {previewDoc.recipient_address}
                     </div>
                   )}
                   {previewDoc.recipient_phone && (
-                    <div className="text-xs text-zinc-600">Telp. {previewDoc.recipient_phone}</div>
+                    <div className="text-xs text-slate-600">Telp. {previewDoc.recipient_phone}</div>
                   )}
                 </div>
 
-                <div className="sm:border-l sm:border-zinc-200 sm:pl-6 text-left sm:text-right">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                <div className="sm:border-l sm:border-slate-300 sm:pl-6 text-left sm:text-right">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700">
                     Total Tagihan
                   </div>
-                  <div className="mt-1 text-xl font-bold text-zinc-950 tabular-nums tracking-tight">
+                  <div className="mt-1 text-xl font-bold text-teal-700 tabular-nums tracking-tight">
                     {formatRupiah(previewDoc.total)}
                   </div>
                   {previewDoc.status && (
-                    <div className="mt-1 inline-block border-b border-zinc-300 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-600">
+                    <div className="mt-1 inline-block border-b-2 border-teal-600 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1b365d]">
                       {previewDoc.status}
                     </div>
                   )}
@@ -1005,27 +1005,27 @@ export default function DocumentsPage() {
 
               {/* Kwitansi Statement or Editorial Item Table */}
               {previewDoc.doc_type === 'KWITANSI' ? (
-                <div className="border-y border-zinc-900 py-4 space-y-2 text-xs">
+                <div className="border-y-[1.5px] border-[#1b365d] bg-slate-50/70 py-4 px-2 space-y-2 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-1">
-                    <span className="sm:col-span-3 text-zinc-500">Telah diterima dari</span>
-                    <span className="sm:col-span-9 font-semibold text-zinc-950">: {previewDoc.recipient_name}</span>
+                    <span className="sm:col-span-3 text-slate-500">Telah diterima dari</span>
+                    <span className="sm:col-span-9 font-semibold text-slate-800">: {previewDoc.recipient_name}</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-1">
-                    <span className="sm:col-span-3 text-zinc-500">Uang sejumlah</span>
-                    <span className="sm:col-span-9 font-semibold italic text-zinc-950">
+                    <span className="sm:col-span-3 text-slate-500">Uang sejumlah</span>
+                    <span className="sm:col-span-9 font-semibold italic text-teal-700">
                       : {terbilang(previewDoc.total)}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-1">
-                    <span className="sm:col-span-3 text-zinc-500">Untuk pembayaran</span>
-                    <span className="sm:col-span-9 font-semibold text-zinc-950">: {previewDoc.purpose || '-'}</span>
+                    <span className="sm:col-span-3 text-slate-500">Untuk pembayaran</span>
+                    <span className="sm:col-span-9 font-semibold text-slate-800">: {previewDoc.purpose || '-'}</span>
                   </div>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-xs">
                     <thead>
-                      <tr className="border-y border-zinc-900 bg-zinc-50/80 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-600">
+                      <tr className="border-t-[1.5px] border-b border-[#1b365d] bg-slate-100/90 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#1b365d]">
                         <th className="py-2.5 px-2 text-left">Periode / Tgl</th>
                         <th className="py-2.5 px-2 text-left">Uraian / Description</th>
                         <th className="py-2.5 px-2 text-right">Qtt</th>
@@ -1034,26 +1034,26 @@ export default function DocumentsPage() {
                         <th className="py-2.5 px-2 text-right">Sub Total</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-200">
+                    <tbody className="divide-y divide-slate-200">
                       {(previewDoc.items || []).map((it, i) => (
                         <tr key={i}>
-                          <td className="py-3 px-2 text-zinc-500 whitespace-nowrap">
+                          <td className="py-3 px-2 text-slate-500 whitespace-nowrap">
                             {it.item_date || fmtShortDate(previewDoc.doc_date)}
                           </td>
-                          <td className="py-3 px-2 font-semibold text-zinc-950">
+                          <td className="py-3 px-2 font-semibold text-slate-800">
                             <div>{it.item_name}</div>
                             {it.description && (
-                              <div className="text-[11px] font-normal text-zinc-500 mt-0.5">{it.description}</div>
+                              <div className="text-[11px] font-normal text-slate-500 mt-0.5">{it.description}</div>
                             )}
                           </td>
-                          <td className="py-3 px-2 text-right font-medium tabular-nums text-zinc-900">
+                          <td className="py-3 px-2 text-right font-medium tabular-nums text-slate-700">
                             {formatNumberID(it.qty)}
                           </td>
-                          <td className="py-3 px-2 text-center text-zinc-500">{it.unit}</td>
-                          <td className="py-3 px-2 text-right tabular-nums whitespace-nowrap text-zinc-800">
+                          <td className="py-3 px-2 text-center text-slate-500">{it.unit}</td>
+                          <td className="py-3 px-2 text-right tabular-nums whitespace-nowrap text-slate-700">
                             {formatRupiah(it.unit_price)}
                           </td>
-                          <td className="py-3 px-2 text-right font-bold tabular-nums whitespace-nowrap text-zinc-950">
+                          <td className="py-3 px-2 text-right font-bold tabular-nums whitespace-nowrap text-slate-800">
                             {formatRupiah(it.total_price)}
                           </td>
                         </tr>
@@ -1067,23 +1067,23 @@ export default function DocumentsPage() {
               <div className="grid grid-cols-1 gap-8 md:grid-cols-12 items-start pt-1">
                 <div className="md:col-span-7 space-y-3">
                   <div>
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 mb-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700 mb-2">
                       Informasi Pembayaran
                     </div>
-                    <div className="border-l-2 border-zinc-900 pl-3.5 space-y-0.5 text-xs">
-                      <div className="text-zinc-600">Transfer ke {companySettings.bank_name || '-'}</div>
-                      <div className="font-mono text-sm font-bold tracking-wider text-zinc-950">
+                    <div className="border-l-[2.5px] border-teal-600 pl-3.5 space-y-0.5 text-xs">
+                      <div className="text-slate-600">Transfer ke {companySettings.bank_name || '-'}</div>
+                      <div className="font-mono text-sm font-bold tracking-wider text-[#1b365d]">
                         {companySettings.bank_account || '-'}
                       </div>
-                      <div className="font-semibold uppercase text-zinc-800">
+                      <div className="font-semibold uppercase text-slate-800">
                         a.n. {companySettings.bank_holder || companySettings.company_name || '-'}
                       </div>
                     </div>
                   </div>
-                  <p className="text-[11px] italic text-zinc-500 leading-relaxed">
+                  <p className="text-[11px] italic text-teal-700 leading-relaxed">
                     Terbilang: {terbilang(previewDoc.total)}
                   </p>
-                  <p className="text-xs text-zinc-700 leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     {previewDoc.notes || 'Terima kasih atas kepercayaan dan kerja sama Anda.'}
                   </p>
                 </div>
@@ -1093,39 +1093,39 @@ export default function DocumentsPage() {
                     <tbody>
                       {previewDoc.doc_type !== 'KWITANSI' && (
                         <>
-                          <tr className="border-b border-zinc-100">
-                            <td className="py-1.5 px-1 text-zinc-600">Subtotal</td>
-                            <td className="py-1.5 px-1 text-zinc-400 w-7">Rp</td>
-                            <td className="py-1.5 px-1 text-right font-semibold tabular-nums text-zinc-900">
+                          <tr className="border-b border-slate-100">
+                            <td className="py-1.5 px-1 text-slate-600">Subtotal</td>
+                            <td className="py-1.5 px-1 text-slate-400 w-7">Rp</td>
+                            <td className="py-1.5 px-1 text-right font-semibold tabular-nums text-slate-800">
                               {new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.subtotal || 0))}
                             </td>
                           </tr>
-                          <tr className="border-b border-zinc-100">
-                            <td className="py-1.5 px-1 text-zinc-600">DP 1</td>
-                            <td className="py-1.5 px-1 text-zinc-400">Rp</td>
-                            <td className="py-1.5 px-1 text-right tabular-nums text-zinc-900">
+                          <tr className="border-b border-slate-100">
+                            <td className="py-1.5 px-1 text-slate-600">DP 1</td>
+                            <td className="py-1.5 px-1 text-slate-400">Rp</td>
+                            <td className="py-1.5 px-1 text-right tabular-nums text-slate-800">
                               {previewDoc.dp1 > 0
                                 ? `(${new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.dp1))})`
                                 : '-'}
                             </td>
                           </tr>
-                          <tr className="border-b border-zinc-100">
-                            <td className="py-1.5 px-1 text-zinc-600">DP 2</td>
-                            <td className="py-1.5 px-1 text-zinc-400">Rp</td>
-                            <td className="py-1.5 px-1 text-right tabular-nums text-zinc-900">
+                          <tr className="border-b border-slate-100">
+                            <td className="py-1.5 px-1 text-slate-600">DP 2</td>
+                            <td className="py-1.5 px-1 text-slate-400">Rp</td>
+                            <td className="py-1.5 px-1 text-right tabular-nums text-slate-800">
                               {previewDoc.dp2 > 0
                                 ? `(${new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.dp2))})`
                                 : '-'}
                             </td>
                           </tr>
-                          <tr className="border-b border-zinc-100">
-                            <td className={`py-1.5 px-1 ${previewDoc.discount > 0 ? 'text-rose-800' : 'text-zinc-600'}`}>
+                          <tr className="border-b border-slate-100">
+                            <td className={`py-1.5 px-1 ${previewDoc.discount > 0 ? 'text-rose-700' : 'text-slate-600'}`}>
                               Disc / Retur
                             </td>
-                            <td className="py-1.5 px-1 text-zinc-400">Rp</td>
+                            <td className="py-1.5 px-1 text-slate-400">Rp</td>
                             <td
                               className={`py-1.5 px-1 text-right tabular-nums ${
-                                previewDoc.discount > 0 ? 'font-semibold text-rose-800' : 'text-zinc-500'
+                                previewDoc.discount > 0 ? 'font-semibold text-rose-700' : 'text-slate-400'
                               }`}
                             >
                               {previewDoc.discount > 0
@@ -1134,20 +1134,20 @@ export default function DocumentsPage() {
                             </td>
                           </tr>
                           {previewDoc.tax_percent > 0 && (
-                            <tr className="border-b border-zinc-100">
-                              <td className="py-1.5 px-1 text-zinc-600">PPN ({previewDoc.tax_percent}%)</td>
-                              <td className="py-1.5 px-1 text-zinc-400">Rp</td>
-                              <td className="py-1.5 px-1 text-right font-semibold tabular-nums text-zinc-900">
+                            <tr className="border-b border-slate-100">
+                              <td className="py-1.5 px-1 text-slate-600">PPN ({previewDoc.tax_percent}%)</td>
+                              <td className="py-1.5 px-1 text-slate-400">Rp</td>
+                              <td className="py-1.5 px-1 text-right font-semibold tabular-nums text-slate-800">
                                 {new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.tax_amount || 0))}
                               </td>
                             </tr>
                           )}
                         </>
                       )}
-                      <tr className="border-y-[1.5px] border-zinc-900 bg-zinc-50 text-sm">
-                        <td className="py-2.5 px-1 font-bold text-zinc-950">Grand Total</td>
-                        <td className="py-2.5 px-1 font-bold text-zinc-700">Rp</td>
-                        <td className="py-2.5 px-1 text-right font-bold tabular-nums text-zinc-950">
+                      <tr className="border-y-[1.5px] border-[#1b365d] bg-[#eef4fb] text-sm">
+                        <td className="py-2.5 px-1 font-bold text-[#1b365d]">Grand Total</td>
+                        <td className="py-2.5 px-1 font-bold text-[#1b365d]">Rp</td>
+                        <td className="py-2.5 px-1 text-right font-bold tabular-nums text-teal-700">
                           {new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.total || 0))}
                         </td>
                       </tr>
@@ -1158,50 +1158,50 @@ export default function DocumentsPage() {
 
               {/* Lampiran Data Penimbangan Preview */}
               {previewDoc.weighing_records?.length > 0 && (
-                <div className="pt-8 mt-4 border-t border-dashed border-zinc-300 space-y-5">
-                  <div className="flex flex-wrap items-end justify-between gap-2 border-b-[1.5px] border-zinc-900 pb-3">
+                <div className="pt-8 mt-4 border-t border-dashed border-slate-300 space-y-5">
+                  <div className="flex flex-wrap items-end justify-between gap-2 border-b-[1.5px] border-[#1b365d] pb-3">
                     <div>
-                      <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-zinc-950">
+                      <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-[#1b365d]">
                         Data Penimbangan
                       </h3>
-                      <div className="text-[11px] text-zinc-500 mt-0.5">
+                      <div className="text-[11px] text-slate-500 mt-0.5">
                         Lampiran {previewDoc.doc_type} No. {previewDoc.doc_number} &middot;{' '}
                         {previewDoc.weighing_records.length} Record Timbangan
                       </div>
                     </div>
                     <div className="text-right text-[11px]">
-                      <div className="font-bold text-zinc-900">{companySettings.company_name || '-'}</div>
-                      <div className="text-zinc-500">Tanggal {fmtShortDate(previewDoc.doc_date)}</div>
+                      <div className="font-bold text-[#1b365d]">{companySettings.company_name || '-'}</div>
+                      <div className="text-slate-500">Tanggal {fmtShortDate(previewDoc.doc_date)}</div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 border-b border-zinc-200 pb-4 text-xs">
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 border-b border-slate-200 pb-4 text-xs">
                     <div className="space-y-0.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700">
                         Purchaser
                       </div>
                       {previewDoc.purchaser_name && (
-                        <div className="font-semibold text-zinc-900">{previewDoc.purchaser_name}</div>
+                        <div className="font-semibold text-slate-800">{previewDoc.purchaser_name}</div>
                       )}
-                      <div className="font-bold uppercase text-zinc-950">{previewDoc.recipient_name}</div>
+                      <div className="font-bold uppercase text-[#1b365d]">{previewDoc.recipient_name}</div>
                       {previewDoc.recipient_address && (
-                        <div className="text-zinc-600">{previewDoc.recipient_address}</div>
+                        <div className="text-slate-600">{previewDoc.recipient_address}</div>
                       )}
                     </div>
-                    <div className="sm:border-l sm:border-zinc-200 sm:pl-6 space-y-0.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Seller</div>
-                      <div className="font-semibold text-zinc-900">
+                    <div className="sm:border-l sm:border-slate-300 sm:pl-6 space-y-0.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700">Seller</div>
+                      <div className="font-semibold text-slate-800">
                         {directorName || cleanPersonName(previewDoc.seller_name) || cleanPersonName(previewDoc.signed_by) || '-'}
                       </div>
-                      <div className="font-bold uppercase text-zinc-950">{companySettings.company_name || '-'}</div>
-                      <div className="text-zinc-600">{companySettings.city || companySettings.address || ''}</div>
+                      <div className="font-bold uppercase text-[#1b365d]">{companySettings.company_name || '-'}</div>
+                      <div className="text-slate-600">{companySettings.city || companySettings.address || ''}</div>
                     </div>
                   </div>
 
                   <div className="max-h-72 overflow-auto">
                     <table className="w-full border-collapse text-xs">
-                      <thead className="sticky top-0 bg-zinc-50 text-[10px] font-semibold uppercase tracking-[0.06em] text-zinc-600">
-                        <tr className="border-y border-zinc-900">
+                      <thead className="sticky top-0 bg-slate-100 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1b365d]">
+                        <tr className="border-t-[1.5px] border-b border-[#1b365d]">
                           <th className="px-2 py-2 text-center">No</th>
                           <th className="px-2 py-2 text-left">Tanggal</th>
                           <th className="px-2 py-2 text-left">Jenis Barang</th>
@@ -1213,26 +1213,26 @@ export default function DocumentsPage() {
                           <th className="px-2 py-2 text-right">Sub Total</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-zinc-100">
+                      <tbody className="divide-y divide-slate-200">
                         {previewDoc.weighing_records.map((w, idx) => (
-                          <tr key={idx} className="even:bg-zinc-50/70">
-                            <td className="px-2 py-1.5 text-center text-zinc-400 tabular-nums">{idx + 1}</td>
-                            <td className="px-2 py-1.5 text-zinc-600 tabular-nums whitespace-nowrap">
+                          <tr key={idx} className="even:bg-slate-50/80">
+                            <td className="px-2 py-1.5 text-center text-slate-400 tabular-nums">{idx + 1}</td>
+                            <td className="px-2 py-1.5 text-slate-600 tabular-nums whitespace-nowrap">
                               {fmtShortDate(w.tanggal)}
                             </td>
-                            <td className="px-2 py-1.5 font-medium text-zinc-950">{w.jenis_barang}</td>
-                            <td className="px-2 py-1.5 text-center font-mono text-zinc-700">{w.no_record}</td>
-                            <td className="px-2 py-1.5 text-center font-mono font-semibold text-zinc-900 whitespace-nowrap">
+                            <td className="px-2 py-1.5 font-medium text-slate-800">{w.jenis_barang}</td>
+                            <td className="px-2 py-1.5 text-center font-mono text-slate-600">{w.no_record}</td>
+                            <td className="px-2 py-1.5 text-center font-mono font-semibold text-[#1b365d] whitespace-nowrap">
                               {w.no_pol}
                             </td>
-                            <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-zinc-900">
+                            <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-slate-800">
                               {formatNumberID(w.netto)}
                             </td>
-                            <td className="px-2 py-1.5 text-center text-zinc-500">{w.unit || 'Ton'}</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-zinc-700">
+                            <td className="px-2 py-1.5 text-center text-slate-500">{w.unit || 'Ton'}</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-slate-700">
                               {formatRupiah(w.price)}
                             </td>
-                            <td className="px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap text-zinc-950">
+                            <td className="px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap text-slate-800">
                               {formatRupiah(w.sub_total || Math.round(Number(w.netto || 0) * Number(w.price || 0)))}
                             </td>
                           </tr>
@@ -1246,15 +1246,15 @@ export default function DocumentsPage() {
               {/* Signature — selalu di paling bawah (di bawah Data Penimbangan) */}
               <div className="flex justify-end pt-4">
                 <div className="text-center text-xs w-52">
-                  <div className="text-zinc-500">
+                  <div className="text-slate-500">
                     {companySettings.city ? `${companySettings.city}, ` : ''}
                     {formatDateID(previewDoc.doc_date)}
                   </div>
-                  <div className="font-semibold text-zinc-900 mt-0.5">Hormat kami,</div>
-                  <div className="mt-14 border-t border-zinc-900 pt-1.5 font-bold uppercase tracking-wide text-zinc-950">
+                  <div className="font-semibold text-[#1b365d] mt-0.5">Hormat kami,</div>
+                  <div className="mt-14 border-t border-[#1b365d] pt-1.5 font-bold uppercase tracking-wide text-[#1b365d]">
                     {previewDoc.signed_by || directorName || cleanPersonName(previewDoc.seller_name)}
                   </div>
-                  {previewDoc.signed_title && <div className="text-[11px] text-zinc-500">{previewDoc.signed_title}</div>}
+                  {previewDoc.signed_title && <div className="text-[11px] text-teal-700">{previewDoc.signed_title}</div>}
                 </div>
               </div>
             </div>

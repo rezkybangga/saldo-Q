@@ -141,7 +141,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       margin: 0;
       padding: 0;
       font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-      color: #18181b;
+      color: #334155;
       background: #ffffff;
       font-size: 10px;
       line-height: 1.5;
@@ -156,7 +156,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       align-items: flex-start;
       gap: 24px;
       padding-bottom: 16px;
-      border-bottom: 1.5px solid #18181b;
+      border-bottom: 1.5px solid #1b365d;
       margin-bottom: 20px;
     }
     .brand-wrap {
@@ -169,7 +169,8 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       width: 40px;
       height: 40px;
       flex-shrink: 0;
-      background: #18181b;
+      background: #1b365d;
+      border-bottom: 3px solid #0d9488;
       color: #ffffff;
       display: flex;
       align-items: center;
@@ -185,19 +186,19 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-size: 15px;
       font-weight: 700;
       letter-spacing: 0.3px;
-      color: #09090b;
+      color: #1b365d;
       text-transform: uppercase;
       line-height: 1.25;
     }
     .company-tag {
       font-size: 8.5px;
-      color: #71717a;
+      color: #0f766e;
       margin-top: 1px;
       margin-bottom: 5px;
     }
     .company-contact {
       font-size: 8.8px;
-      color: #3f3f46;
+      color: #475569;
       line-height: 1.45;
       white-space: pre-line;
     }
@@ -211,7 +212,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-weight: 300;
       letter-spacing: 3.5px;
       text-transform: uppercase;
-      color: #09090b;
+      color: #1b365d;
       line-height: 1;
       margin: 0 0 10px 0;
     }
@@ -224,12 +225,12 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       padding: 2px 0;
     }
     .meta-k {
-      color: #71717a;
+      color: #64748b;
       padding-right: 12px !important;
       text-align: right;
     }
     .meta-v {
-      color: #09090b;
+      color: #1e293b;
       font-weight: 600;
       text-align: right;
       font-variant-numeric: tabular-nums;
@@ -252,19 +253,19 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 1px;
-      color: #71717a;
+      color: #0f766e;
       margin-bottom: 5px;
     }
     .client-name {
       font-size: 12.5px;
       font-weight: 700;
-      color: #09090b;
+      color: #1e293b;
       text-transform: uppercase;
       line-height: 1.3;
     }
     .client-detail {
       font-size: 9px;
-      color: #3f3f46;
+      color: #475569;
       margin-top: 3px;
       line-height: 1.45;
       white-space: pre-line;
@@ -272,12 +273,12 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     .bill-amount-panel {
       text-align: right;
       padding-left: 20px;
-      border-left: 1px solid #e4e4e7;
+      border-left: 1.5px solid #cbd5e1;
     }
     .bill-amount-value {
       font-size: 16px;
       font-weight: 700;
-      color: #09090b;
+      color: #0f766e;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.2px;
     }
@@ -288,8 +289,8 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-weight: 600;
       letter-spacing: 0.8px;
       text-transform: uppercase;
-      color: #52525b;
-      border-bottom: 1px solid #d4d4d8;
+      color: #1b365d;
+      border-bottom: 1.5px solid #0d9488;
       padding-bottom: 1px;
     }
 
@@ -307,34 +308,35 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.7px;
-      color: #52525b;
+      color: #1b365d;
       padding: 8px 6px;
-      border-top: 1px solid #18181b;
-      border-bottom: 1px solid #18181b;
-      background: #fafafa;
+      border-top: 1.5px solid #1b365d;
+      border-bottom: 1px solid #1b365d;
+      background: #f1f5f9;
       text-align: left;
     }
     table.inv-table td {
       padding: 10px 6px;
-      border-bottom: 1px solid #e4e4e7;
+      border-bottom: 1px solid #e2e8f0;
       vertical-align: top;
-      color: #18181b;
+      color: #334155;
     }
     .item-title {
       font-weight: 600;
-      color: #09090b;
+      color: #1e293b;
     }
     .item-sub {
       font-size: 8.3px;
-      color: #71717a;
+      color: #64748b;
       margin-top: 2px;
     }
 
     /* KWITANSI STATEMENT */
     .kwitansi-panel {
-      border-top: 1px solid #18181b;
-      border-bottom: 1px solid #18181b;
-      padding: 14px 4px;
+      border-top: 1.5px solid #1b365d;
+      border-bottom: 1.5px solid #1b365d;
+      background: #f8fafc;
+      padding: 14px 8px;
       margin-bottom: 20px;
       font-size: 10px;
     }
@@ -348,10 +350,10 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     }
     .kwitansi-k {
       width: 145px;
-      color: #71717a;
+      color: #64748b;
     }
     .kwitansi-v {
-      color: #09090b;
+      color: #1e293b;
       font-weight: 600;
     }
 
@@ -369,38 +371,38 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       max-width: 54%;
     }
     .payment-block {
-      border-left: 2px solid #18181b;
+      border-left: 2.5px solid #0d9488;
       padding-left: 11px;
       margin-bottom: 12px;
     }
     .bank-name {
       font-size: 9px;
-      color: #52525b;
+      color: #475569;
     }
     .bank-acc {
       font-family: 'Consolas', 'Courier New', monospace;
       font-size: 13px;
       font-weight: 700;
-      color: #09090b;
+      color: #1b365d;
       letter-spacing: 0.6px;
       margin: 2px 0;
     }
     .bank-holder {
       font-size: 9px;
       font-weight: 600;
-      color: #27272a;
+      color: #1e293b;
       text-transform: uppercase;
     }
     .terbilang-line {
       font-size: 8.5px;
-      color: #52525b;
+      color: #0f766e;
       font-style: italic;
       margin-bottom: 8px;
       line-height: 1.45;
     }
     .note-line {
       font-size: 8.8px;
-      color: #3f3f46;
+      color: #475569;
       line-height: 1.45;
     }
 
@@ -415,25 +417,28 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     }
     .totals-table td {
       padding: 5px 4px;
-      border-bottom: 1px solid #f4f4f5;
+      border-bottom: 1px solid #f1f5f9;
     }
-    .t-label { color: #52525b; }
-    .t-rp { width: 22px; color: #71717a; text-align: left; }
+    .t-label { color: #475569; }
+    .t-rp { width: 22px; color: #64748b; text-align: left; }
     .t-val {
       text-align: right;
       font-variant-numeric: tabular-nums;
       font-weight: 600;
-      color: #18181b;
+      color: #1e293b;
     }
-    .t-disc { color: #9f1239; }
+    .t-disc { color: #be123c; }
     .grand-row td {
-      border-top: 1.5px solid #18181b;
-      border-bottom: 1.5px solid #18181b;
-      background: #fafafa;
+      border-top: 1.5px solid #1b365d;
+      border-bottom: 1.5px solid #1b365d;
+      background: #eef4fb;
       padding: 8px 4px;
       font-size: 10.5px;
       font-weight: 700;
-      color: #09090b;
+      color: #1b365d;
+    }
+    .grand-row td.num {
+      color: #0f766e;
     }
 
     /* SIGNATURE */
@@ -449,11 +454,11 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-size: 9.2px;
     }
     .sign-city {
-      color: #52525b;
+      color: #64748b;
       margin-bottom: 2px;
     }
     .sign-head {
-      color: #18181b;
+      color: #1b365d;
       font-weight: 600;
     }
     .sign-space {
@@ -462,8 +467,8 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     .sign-name {
       font-weight: 700;
       text-transform: uppercase;
-      color: #09090b;
-      border-top: 1px solid #18181b;
+      color: #1b365d;
+      border-top: 1px solid #1b365d;
       padding-top: 5px;
       display: inline-block;
       min-width: 165px;
@@ -471,7 +476,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     }
     .sign-role {
       font-size: 8.3px;
-      color: #71717a;
+      color: #0f766e;
       margin-top: 2px;
     }
 
@@ -482,7 +487,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       justify-content: space-between;
       align-items: flex-end;
       padding-bottom: 10px;
-      border-bottom: 1.5px solid #18181b;
+      border-bottom: 1.5px solid #1b365d;
       margin-bottom: 14px;
     }
     .weigh-title {
@@ -490,12 +495,12 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-weight: 600;
       letter-spacing: 1.5px;
       text-transform: uppercase;
-      color: #09090b;
+      color: #1b365d;
       margin: 0;
     }
     .weigh-sub {
       font-size: 8.5px;
-      color: #71717a;
+      color: #64748b;
       margin-top: 2px;
     }
     .party-row {
@@ -504,27 +509,27 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       gap: 24px;
       margin-bottom: 16px;
       padding-bottom: 12px;
-      border-bottom: 1px solid #e4e4e7;
+      border-bottom: 1px solid #e2e8f0;
     }
     .party-right {
-      border-left: 1px solid #e4e4e7;
+      border-left: 1.5px solid #cbd5e1;
       padding-left: 20px;
     }
     .party-pic {
       font-size: 9.8px;
       font-weight: 600;
-      color: #18181b;
+      color: #1e293b;
     }
     .party-co {
       font-size: 10.5px;
       font-weight: 700;
-      color: #09090b;
+      color: #1b365d;
       text-transform: uppercase;
       margin-top: 1px;
     }
     .party-loc {
       font-size: 8.6px;
-      color: #52525b;
+      color: #475569;
       margin-top: 1px;
     }
 
@@ -541,40 +546,40 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.5px;
-      color: #52525b;
+      color: #1b365d;
       padding: 6px 5px;
-      border-top: 1px solid #18181b;
-      border-bottom: 1px solid #18181b;
-      background: #fafafa;
+      border-top: 1.5px solid #1b365d;
+      border-bottom: 1px solid #1b365d;
+      background: #f1f5f9;
       text-align: left;
     }
     table.weigh-table td {
       padding: 4.5px 5px;
-      border-bottom: 1px solid #f0f0f2;
+      border-bottom: 1px solid #e2e8f0;
       vertical-align: middle;
-      color: #18181b;
+      color: #334155;
     }
     table.weigh-table tbody tr:nth-child(even) {
-      background: #fafafa;
+      background: #f8fafc;
     }
     table.weigh-table tr.total-row td {
-      background: #f4f4f5 !important;
+      background: #eef4fb !important;
       font-weight: 700;
-      border-top: 1.5px solid #18181b;
-      border-bottom: 1.5px solid #18181b;
+      border-top: 1.5px solid #1b365d;
+      border-bottom: 1.5px solid #1b365d;
       padding: 6.5px 5px;
       font-size: 8.8px;
-      color: #09090b;
+      color: #1b365d;
     }
 
     .doc-footnote {
       margin-top: 26px;
       padding-top: 8px;
-      border-top: 1px solid #e4e4e7;
+      border-top: 1px solid #cbd5e1;
       display: flex;
       justify-content: space-between;
       font-size: 7.8px;
-      color: #a1a1aa;
+      color: #94a3b8;
     }
 
     .c { text-align: center !important; }
@@ -584,7 +589,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     .bold { font-weight: 700; }
     .medium { font-weight: 600; }
     .mono { font-family: 'Consolas', 'Courier New', monospace; }
-    .muted { color: #71717a; }
+    .muted { color: #64748b; }
   </style>
 </head>
 <body>
@@ -783,7 +788,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
         <div class="weigh-sub">Lampiran ${escHtml(doc.doc_type)} No. ${escHtml(doc.doc_number)} &middot; Tanggal ${escHtml(fmtShortDate(doc.doc_date))}</div>
       </div>
       <div class="r" style="font-size:8.5px">
-        <div class="bold" style="color:#09090b">${escHtml(companyName)}</div>
+        <div class="bold" style="color:#1b365d">${escHtml(companyName)}</div>
         <div class="muted">${weighing.length} Record Timbangan</div>
       </div>
     </div>
