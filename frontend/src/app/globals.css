@@ -170,6 +170,75 @@
   animation: loading-slide 1.35s ease-in-out infinite;
 }
 
+@keyframes bumper-3d-turntable {
+  0% {
+    transform: rotateY(0deg) rotateX(10deg) translateY(0px);
+  }
+  25% {
+    transform: rotateY(90deg) rotateX(-4deg) translateY(-7px);
+  }
+  50% {
+    transform: rotateY(180deg) rotateX(8deg) translateY(-2px);
+  }
+  75% {
+    transform: rotateY(270deg) rotateX(-5deg) translateY(-8px);
+  }
+  100% {
+    transform: rotateY(360deg) rotateX(10deg) translateY(0px);
+  }
+}
+
+@keyframes bumper-orbit-a {
+  0% {
+    transform: rotateX(72deg) rotateY(-18deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(72deg) rotateY(-18deg) rotateZ(360deg);
+  }
+}
+
+@keyframes bumper-orbit-b {
+  0% {
+    transform: rotateX(68deg) rotateY(24deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(68deg) rotateY(24deg) rotateZ(0deg);
+  }
+}
+
+@keyframes bumper-shadow-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(0.76);
+    opacity: 0.22;
+  }
+}
+
+.bumper-stage {
+  perspective: 920px;
+}
+
+.bumper-3d-emblem {
+  transform-style: preserve-3d;
+  animation: bumper-3d-turntable 4.6s cubic-bezier(0.42, 0.04, 0.58, 0.96) infinite;
+}
+
+.bumper-orbit-ring-a {
+  animation: bumper-orbit-a 3.2s linear infinite;
+}
+
+.bumper-orbit-ring-b {
+  animation: bumper-orbit-b 4.4s linear infinite;
+}
+
+.bumper-floor-shadow {
+  animation: bumper-shadow-pulse 2.3s ease-in-out infinite;
+}
+
 .animate-caret-blink {
   animation: caret-blink 1s step-end infinite;
 }
