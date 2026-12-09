@@ -93,7 +93,7 @@ func (a *App) CreateUser(w http.ResponseWriter, r *http.Request) {
 		}
 		if file, header, err := r.FormFile("avatar"); err == nil {
 			defer file.Close()
-			saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 2*1024*1024)
+			saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 4*1024*1024)
 			if saveErr != nil {
 				writeError(w, http.StatusBadRequest, saveErr.Error())
 				return
@@ -207,7 +207,7 @@ func (a *App) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 		if file, header, err := r.FormFile("avatar"); err == nil {
 			defer file.Close()
-			saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 2*1024*1024)
+			saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 4*1024*1024)
 			if saveErr != nil {
 				writeError(w, http.StatusBadRequest, saveErr.Error())
 				return
@@ -415,7 +415,7 @@ func (a *App) UploadMyAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 2*1024*1024)
+	saved, saveErr := a.saveUploadedImage(file, header, "avatars", "avatar", 4*1024*1024)
 	if saveErr != nil {
 		writeError(w, http.StatusBadRequest, saveErr.Error())
 		return

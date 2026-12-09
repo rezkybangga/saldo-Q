@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, Clock, Edit3, Eye, Plus, ShieldCheck, Trash2, UserX, X } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
+import { compressImageFile, formatFileSize } from '@/lib/format';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +56,8 @@ export default function UsersPage() {
   });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
+  const [avatarNote, setAvatarNote] = useState('');
+  const [compressingAvatar, setCompressingAvatar] = useState(false);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const avatarInputRef = useRef(null);
 
@@ -85,6 +88,7 @@ export default function UsersPage() {
     });
     setAvatarFile(null);
     setAvatarPreview('');
+    setAvatarNote('');
     setRemoveAvatar(false);
     setShowModal(true);
   };
@@ -103,21 +107,41 @@ export default function UsersPage() {
     });
     setAvatarFile(null);
     setAvatarPreview(u.avatar_url || '');
+    setAvatarNote('');
     setRemoveAvatar(false);
     setShowModal(true);
   };
 
-  const handleAvatarSelect = (e) => {
+  const handleAvatarSelect = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    setAvatarFile(f);
-    setAvatarPreview(URL.createObjectURL(f));
-    setRemoveAvatar(false);
+    setCompressingAvatar(true);
+    setAvatarNote('Mengompres foto otomatis...');
+    try {
+      const res = await compressImageFile(f, { maxDim: 800, maxBytes: 350 * 1024 });
+      if (!res) return;
+      setAvatarFile(res.file);
+      setAvatarPreview(res.previewUrl);
+      setRemoveAvatar(false);
+      if (res.wasCompressed) {
+        setAvatarNote(
+          `Auto-compress aktif: ${formatFileSize(res.originalSize)} → ${formatFileSize(res.compressedSize)}`
+        );
+      } else {
+        setAvatarNote(`Siap diunggah (${formatFileSize(res.compressedSize)})`);
+      }
+    } catch (err) {
+      setAvatarNote('');
+      notifyAlert('error', err?.message || 'Gagal memproses foto yang dipilih.', 'Upload Foto');
+    } finally {
+      setCompressingAvatar(false);
+    }
   };
 
   const handleClearAvatar = () => {
     setAvatarFile(null);
     setAvatarPreview('');
+    setAvatarNote('');
     setRemoveAvatar(true);
     if (avatarInputRef.current) avatarInputRef.current.value = '';
   };
@@ -499,6 +523,13 @@ export default function UsersPage() {
                     </Button>
                   )}
                 </div>
+                {avatarNote ? (
+                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{avatarNote}</p>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">
+                    Mendukung foto ukuran besar — sistem otomatis mengompres foto sebelum diunggah.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -633,8 +664,10 @@ export default function UsersPage() {
               <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
                 Batal
               </Button>
-              <Button type="submit">
-                {editingUser?.status === 'PENDING'
+              <Button type="submit" disabled={compressingAvatar}>
+                {compressingAvatar
+                  ? 'Mengompres Foto...'
+                  : editingUser?.status === 'PENDING'
                   ? form.status === 'ACTIVE'
                     ? 'Setujui & Izinkan Akun'
                     : form.status === 'REJECTED'

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, KeyRound, Save, X } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
+import { compressImageFile, formatFileSize } from '@/lib/format';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ export default function SettingsPage() {
   const { user, companySettings, setCompanySettings, loadSettings, refreshAuth } = useApp();
   const [form, setForm] = useState(companySettings);
   const [pwForm, setPwForm] = useState({ old_password: '', new_password: '' });
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   useEffect(() => {
     loadSettings();
@@ -61,19 +63,29 @@ export default function SettingsPage() {
   const handleAvatarUpload = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const fd = new FormData();
-    fd.append('avatar', f);
+    setUploadingAvatar(true);
     try {
+      const res = await compressImageFile(f, { maxDim: 800, maxBytes: 350 * 1024 });
+      if (!res) return;
+      const fd = new FormData();
+      fd.append('avatar', res.file);
       await apiFetch('/api/auth/avatar', {
         method: 'POST',
         body: fd,
         isFormData: true,
         notifySuccess: true,
-        successTitle: 'Foto Profil Diperbarui',
+        successTitle: res.wasCompressed
+          ? `Foto Dikompres (${formatFileSize(res.originalSize)} → ${formatFileSize(res.compressedSize)})`
+          : 'Foto Profil Diperbarui',
       });
       await refreshAuth();
-    } catch {
-      // handled
+    } catch (err) {
+      if (err?.message && !err.message.includes('HTTP')) {
+        notifyAlert('error', err.message, 'Upload Foto Profil');
+      }
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
     }
   };
 
@@ -204,8 +216,14 @@ export default function SettingsPage() {
                 <div className="flex flex-wrap justify-center gap-2">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold hover:bg-accent">
                     <Camera className="h-4 w-4 text-primary" />
-                    <span>Upload Foto</span>
-                    <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
+                    <span>{uploadingAvatar ? 'Mengompres & Unggah...' : 'Upload Foto'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingAvatar}
+                      onChange={handleAvatarUpload}
+                    />
                   </label>
                   {user?.avatar_url && (
                     <Button size="sm" variant="outline" onClick={handleRemoveAvatar}>

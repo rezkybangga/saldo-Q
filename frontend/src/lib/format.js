@@ -113,3 +113,96 @@ export function captureVideoFrameAsReceipt(videoEl, maxDim = 1280, quality = 0.8
   ctx.drawImage(videoEl, 0, 0, width, height);
   return canvas.toDataURL('image/jpeg', quality);
 }
+
+export function formatFileSize(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
+}
+
+export async function compressImageFile(file, { maxDim = 800, maxBytes = 350 * 1024 } = {}) {
+  if (!file) return null;
+  const originalSize = file.size || 0;
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('File gambar tidak dapat dibaca. Pastikan format foto valid.'));
+      el.src = objectUrl;
+    });
+
+    let width = img.naturalWidth || img.width;
+    let height = img.naturalHeight || img.height;
+
+    const needsResize = width > maxDim || height > maxDim;
+    const needsShrink = originalSize > maxBytes;
+    const isSupportedFormat = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+
+    if (!needsResize && !needsShrink && isSupportedFormat) {
+      return {
+        file,
+        previewUrl: URL.createObjectURL(file),
+        originalSize,
+        compressedSize: originalSize,
+        wasCompressed: false,
+      };
+    }
+
+    if (needsResize) {
+      const ratio = Math.min(maxDim / width, maxDim / height);
+      width = Math.max(1, Math.round(width * ratio));
+      height = Math.max(1, Math.round(height * ratio));
+    }
+
+    const renderToBlob = (w, h, q) =>
+      new Promise((resolve, reject) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          (b) => {
+            if (b) resolve(b);
+            else reject(new Error('Gagal mengompres foto'));
+          },
+          'image/jpeg',
+          q
+        );
+      });
+
+    let quality = 0.85;
+    let blob = await renderToBlob(width, height, quality);
+
+    for (let attempt = 0; attempt < 6 && blob.size > maxBytes; attempt++) {
+      if (quality > 0.45) {
+        quality = Number((quality - 0.12).toFixed(2));
+      } else {
+        width = Math.max(240, Math.round(width * 0.78));
+        height = Math.max(240, Math.round(height * 0.78));
+      }
+      blob = await renderToBlob(width, height, quality);
+    }
+
+    const baseName = (file.name || 'avatar').replace(/\.[^.]+$/, '');
+    const compressedFile = new File([blob], `${baseName}.jpg`, {
+      type: 'image/jpeg',
+      lastModified: Date.now(),
+    });
+
+    return {
+      file: compressedFile,
+      previewUrl: URL.createObjectURL(compressedFile),
+      originalSize,
+      compressedSize: compressedFile.size,
+      wasCompressed: true,
+    };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
