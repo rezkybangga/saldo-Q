@@ -928,14 +928,14 @@ export default function DocumentsPage() {
               </div>
 
               {/* Paper Surface */}
-              <div className="p-6 sm:p-10 space-y-7">
+              <div className="p-6 sm:p-10 space-y-5">
               {/* Letterhead */}
               <div className="flex flex-wrap items-start justify-between gap-6 border-b-[1.5px] border-[#1b365d] pb-6">
-                <div className="flex items-center gap-4 max-w-lg">
+                <div className="flex items-center gap-4 max-w-xl">
                   <img
                     src="/images/company-logo.png"
                     alt={companySettings.company_name || 'Logo Perusahaan'}
-                    className="h-14 w-auto max-w-[132px] shrink-0 object-contain"
+                    className="h-20 sm:h-24 w-auto max-w-[210px] shrink-0 object-contain"
                   />
                   <div>
                     <h2 className="text-base font-bold uppercase tracking-wide text-[#1b365d] leading-snug">
@@ -1172,9 +1172,9 @@ export default function DocumentsPage() {
                 </div>
               </div>
 
-              {/* Lampiran Data Penimbangan Preview */}
+              {/* Lampiran Data Penimbangan Preview — langsung di bawah Grand Total */}
               {previewDoc.weighing_records?.length > 0 && (
-                <div className="pt-8 mt-4 border-t border-dashed border-slate-300 space-y-5">
+                <div className="pt-5 mt-1 border-t border-dashed border-slate-300 space-y-4">
                   <div className="flex flex-wrap items-end justify-between gap-2 border-b-[1.5px] border-[#1b365d] pb-3">
                     <div>
                       <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-[#1b365d]">

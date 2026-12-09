@@ -163,13 +163,13 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     .brand-wrap {
       display: flex;
       align-items: center;
-      gap: 14px;
-      max-width: 60%;
+      gap: 16px;
+      max-width: 66%;
     }
     .company-logo {
-      height: 60px;
+      height: 88px;
       width: auto;
-      max-width: 132px;
+      max-width: 195px;
       object-fit: contain;
       display: block;
       flex-shrink: 0;
@@ -473,18 +473,22 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       margin-top: 2px;
     }
 
-    /* PAGE 2+: DATA PENIMBANGAN */
-    .page-break { page-break-before: always; }
+    /* DATA PENIMBANGAN — LANGSUNG DI BAWAH GRAND TOTAL */
+    .weigh-section {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1.5px dashed #cbd5e1;
+    }
     .weigh-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      padding-bottom: 10px;
+      padding-bottom: 8px;
       border-bottom: 1.5px solid #1b365d;
-      margin-bottom: 14px;
+      margin-bottom: 11px;
     }
     .weigh-title {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       letter-spacing: 1.5px;
       text-transform: uppercase;
@@ -500,8 +504,8 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 24px;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
       border-bottom: 1px solid #e2e8f0;
     }
     .party-right {
@@ -751,30 +755,10 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
   </div>
 
   ${
-    weighing.length === 0
-      ? `
-  <div class="sign-wrap">
-    <div class="sign-box">
-      <div class="sign-city">${city ? `${escHtml(city)}, ` : ''}${escHtml(formatDateID(doc.doc_date))}</div>
-      <div class="sign-head">Hormat kami,</div>
-      <div class="sign-space"></div>
-      <div class="sign-name">${escHtml(doc.signed_by || sellerDisplayName)}</div>
-      ${doc.signed_title ? `<div class="sign-role">${escHtml(doc.signed_title)}</div>` : ''}
-    </div>
-  </div>`
-      : ''
-  }
-
-  <div class="doc-footnote">
-    <span>${escHtml(companyName)}</span>
-    <span>Dokumen ${escHtml(doc.doc_type)} No. ${escHtml(doc.doc_number)}</span>
-  </div>
-
-  ${
     weighing.length > 0
       ? `
-  <!-- HALAMAN 2+: LAMPIRAN DATA PENIMBANGAN -->
-  <div class="page-break">
+  <!-- LAMPIRAN DATA PENIMBANGAN — LANGSUNG DI BAWAH GRAND TOTAL -->
+  <div class="weigh-section">
     <div class="weigh-header">
       <div>
         <h2 class="weigh-title">Data Penimbangan</h2>
@@ -826,24 +810,24 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
         </tr>
       </tbody>
     </table>
-
-    <div class="sign-wrap">
-      <div class="sign-box">
-        <div class="sign-city">${city ? `${escHtml(city)}, ` : ''}${escHtml(formatDateID(doc.doc_date))}</div>
-        <div class="sign-head">Hormat kami,</div>
-        <div class="sign-space"></div>
-        <div class="sign-name">${escHtml(doc.signed_by || sellerDisplayName)}</div>
-        ${doc.signed_title ? `<div class="sign-role">${escHtml(doc.signed_title)}</div>` : ''}
-      </div>
-    </div>
-
-    <div class="doc-footnote">
-      <span>${escHtml(companyName)}</span>
-      <span>Lampiran Data Penimbangan &middot; ${escHtml(doc.doc_number)}</span>
-    </div>
   </div>`
       : ''
   }
+
+  <div class="sign-wrap">
+    <div class="sign-box">
+      <div class="sign-city">${city ? `${escHtml(city)}, ` : ''}${escHtml(formatDateID(doc.doc_date))}</div>
+      <div class="sign-head">Hormat kami,</div>
+      <div class="sign-space"></div>
+      <div class="sign-name">${escHtml(doc.signed_by || sellerDisplayName)}</div>
+      ${doc.signed_title ? `<div class="sign-role">${escHtml(doc.signed_title)}</div>` : ''}
+    </div>
+  </div>
+
+  <div class="doc-footnote">
+    <span>${escHtml(companyName)}</span>
+    <span>Dokumen ${escHtml(doc.doc_type)} No. ${escHtml(doc.doc_number)}</span>
+  </div>
 </body>
 </html>`;
 
