@@ -360,41 +360,66 @@ export default function FleetPage() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {drivers.map((d) => {
-                  const isOnDuty = d.duty_status === 'DELIVERING';
-                  return (
-                    <Card key={d.id}>
-                      <CardContent className="p-4 flex items-center justify-between gap-3">
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold truncate">{d.full_name}</span>
-                            <Badge variant={isOnDuty ? 'warning' : 'success'}>
-                              {isOnDuty ? 'TERKIRIM / MENGIRIM' : 'STANDBY KANTOR'}
-                            </Badge>
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            {d.position_title} {d.phone ? `• ${d.phone}` : ''}
-                          </div>
-                          {isOnDuty && (
-                            <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                              Armada: {d.current_vehicle_plate || '-'} &rarr; {d.current_destination || '-'}
+              {drivers.length === 0 ? (
+                <Card>
+                  <CardContent className="p-8 text-center text-sm text-muted-foreground">
+                    Belum ada data <strong>Driver</strong> yang terdaftar. Silakan tambahkan personil dengan kategori
+                    jabatan <strong>Driver</strong> di menu{' '}
+                    <Link href="/structural" className="font-semibold text-primary hover:underline">
+                      Struktural
+                    </Link>
+                    .
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {drivers.map((d) => {
+                    const isOnDuty = d.duty_status === 'DELIVERING';
+                    return (
+                      <Card key={d.id}>
+                        <CardContent className="p-4 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border bg-muted">
+                              <img
+                                src={d.photo_url || '/images/no-image.svg'}
+                                alt={d.full_name}
+                                className="h-full w-full object-cover"
+                                onError={(e) => {
+                                  e.currentTarget.src = '/images/no-image.svg';
+                                }}
+                              />
                             </div>
-                          )}
-                        </div>
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold truncate">{d.full_name}</span>
+                                <Badge variant={isOnDuty ? 'warning' : 'success'}>
+                                  {isOnDuty ? 'TERKIRIM / MENGIRIM' : 'STANDBY KANTOR'}
+                                </Badge>
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {d.position_title || d.category_name || 'Driver'} {d.phone ? `• ${d.phone}` : ''}
+                              </div>
+                              {isOnDuty && (
+                                <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                                  Armada: {d.current_vehicle_plate || '-'} &rarr; {d.current_destination || '-'}
+                                </div>
+                              )}
+                            </div>
+                          </div>
 
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => toggleDriverStatus(d, isOnDuty ? 'STANDBY' : 'DELIVERING')}
-                        >
-                          {isOnDuty ? 'Set Standby' : 'Set Kirim'}
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => toggleDriverStatus(d, isOnDuty ? 'STANDBY' : 'DELIVERING')}
+                          >
+                            {isOnDuty ? 'Set Standby' : 'Set Kirim'}
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </TabsContent>
 

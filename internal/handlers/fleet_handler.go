@@ -54,13 +54,23 @@ func (a *App) GetFleetOverview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Load active structural members as drivers/staff
+	// Load ONLY active drivers (kategori/jabatan Driver / Sopir / Supir)
 	dRows, err := a.DB.Query(`
-		SELECT id, full_name, position_type, position_title, nip, phone, email, is_active,
+		SELECT id, full_name, position_type, position_title,
+		       COALESCE(category_name, ''), COALESCE(hierarchy_level, 5), COALESCE(photo_url, ''),
+		       nip, phone, email, is_active,
 		       COALESCE(duty_status, 'STANDBY'), current_vehicle_id, COALESCE(current_vehicle_plate, ''),
 		       COALESCE(current_destination, ''), created_at, updated_at
 		FROM structural_members
 		WHERE is_active = 1
+		  AND (
+		    LOWER(COALESCE(category_name, '')) LIKE '%driver%'
+		    OR LOWER(COALESCE(category_name, '')) LIKE '%sopir%'
+		    OR LOWER(COALESCE(category_name, '')) LIKE '%supir%'
+		    OR LOWER(COALESCE(position_title, '')) LIKE '%driver%'
+		    OR LOWER(COALESCE(position_title, '')) LIKE '%sopir%'
+		    OR LOWER(COALESCE(position_title, '')) LIKE '%supir%'
+		  )
 		ORDER BY CASE WHEN COALESCE(duty_status, 'STANDBY') = 'DELIVERING' THEN 0 ELSE 1 END, full_name ASC
 	`)
 	if err != nil {
@@ -76,6 +86,7 @@ func (a *App) GetFleetOverview(w http.ResponseWriter, r *http.Request) {
 		var vehID sql.NullInt64
 		if err := dRows.Scan(
 			&m.ID, &m.FullName, &m.PositionType, &m.PositionTitle,
+			&m.CategoryName, &m.HierarchyLevel, &m.PhotoURL,
 			&m.NIP, &m.Phone, &m.Email, &activeInt,
 			&m.DutyStatus, &vehID, &m.CurrentVehiclePlate, &m.CurrentDestination,
 			&m.CreatedAt, &m.UpdatedAt,
