@@ -60,11 +60,12 @@ type CompanySettings struct {
 }
 
 type ContactCategory struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Color     string `json:"color"`
-	IsDefault bool   `json:"is_default"`
-	CreatedAt string `json:"created_at"`
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Color      string `json:"color"`
+	IsDefault  bool   `json:"is_default"`
+	UsageCount int    `json:"usage_count"`
+	CreatedAt  string `json:"created_at"`
 }
 
 type Contact struct {

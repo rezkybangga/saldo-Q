@@ -9,9 +9,14 @@ import (
 )
 
 func (a *App) ListContactCategories(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.DB.Query(`SELECT id, name, color, is_default, created_at FROM contact_categories ORDER BY is_default DESC, name ASC`)
+	rows, err := a.DB.Query(`
+		SELECT cc.id, cc.name, cc.color, cc.is_default, cc.created_at,
+		       (SELECT COUNT(*) FROM contacts c WHERE c.category_id = cc.id) AS usage_count
+		FROM contact_categories cc
+		ORDER BY cc.name ASC
+	`)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Gagal mengambil kategori kontak")
+		writeError(w, http.StatusInternalServerError, "Gagal mengambil kategori customer")
 		return
 	}
 	defer rows.Close()
@@ -20,8 +25,8 @@ func (a *App) ListContactCategories(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var c models.ContactCategory
 		var isDef int
-		if err := rows.Scan(&c.ID, &c.Name, &c.Color, &isDef, &c.CreatedAt); err != nil {
-			writeError(w, http.StatusInternalServerError, "Gagal membaca kategori kontak")
+		if err := rows.Scan(&c.ID, &c.Name, &c.Color, &isDef, &c.CreatedAt, &c.UsageCount); err != nil {
+			writeError(w, http.StatusInternalServerError, "Gagal membaca kategori customer")
 			return
 		}
 		c.IsDefault = isDef == 1
@@ -75,20 +80,16 @@ func (a *App) DeleteContactCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var isDef int
-	if err := a.DB.QueryRow(a.q(`SELECT is_default FROM contact_categories WHERE id = ?`), id).Scan(&isDef); err != nil {
+	var existsID int64
+	if err := a.DB.QueryRow(a.q(`SELECT id FROM contact_categories WHERE id = ?`), id).Scan(&existsID); err != nil {
 		writeError(w, http.StatusNotFound, "Kategori tidak ditemukan")
-		return
-	}
-	if isDef == 1 {
-		writeError(w, http.StatusBadRequest, "Kategori bawaan (Pelanggan, Vendor, Instansi) tidak dapat dihapus")
 		return
 	}
 
 	var usedCount int
 	_ = a.DB.QueryRow(a.q(`SELECT COUNT(*) FROM contacts WHERE category_id = ?`), id).Scan(&usedCount)
 	if usedCount > 0 {
-		writeError(w, http.StatusBadRequest, "Kategori masih digunakan oleh data kontak. Pindahkan kontak terlebih dahulu.")
+		writeError(w, http.StatusBadRequest, "Kategori masih digunakan oleh data customer. Pindahkan atau hapus data customer terlebih dahulu.")
 		return
 	}
 

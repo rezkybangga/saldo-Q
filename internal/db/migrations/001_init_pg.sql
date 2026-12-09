@@ -55,12 +55,6 @@ CREATE TABLE IF NOT EXISTS contact_categories (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO contact_categories (name, color, is_default) VALUES
-    ('Pelanggan', '#2563eb', 1),
-    ('Vendor', '#d97706', 1),
-    ('Instansi', '#059669', 1)
-ON CONFLICT (name) DO NOTHING;
-
 CREATE TABLE IF NOT EXISTS contacts (
     id BIGSERIAL PRIMARY KEY,
     category_id BIGINT NOT NULL REFERENCES contact_categories(id) ON DELETE RESTRICT,

@@ -129,6 +129,9 @@ func finalizeInit(store *Store) error {
 	if err := seedDefaultStructural(store); err != nil {
 		return fmt.Errorf("seed default structural: %w", err)
 	}
+	if err := seedDefaultContactCategories(store); err != nil {
+		return fmt.Errorf("seed default contact categories: %w", err)
+	}
 	if err := seedAugust2026Ledger(store); err != nil {
 		return fmt.Errorf("seed august 2026 ledger: %w", err)
 	}
@@ -472,6 +475,34 @@ func seedDefaultStructural(s *Store) error {
 		leaderName, leaderTitle,
 	)
 	return err
+}
+
+func seedDefaultContactCategories(s *Store) error {
+	var count int
+	if err := s.Conn.QueryRow(`SELECT COUNT(*) FROM contact_categories`).Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+
+	defaults := []struct {
+		name  string
+		color string
+	}{
+		{"Pelanggan", "#2563eb"},
+		{"Vendor", "#d97706"},
+		{"Instansi", "#059669"},
+	}
+	for _, d := range defaults {
+		if _, err := s.Conn.Exec(
+			s.Rebind(`INSERT INTO contact_categories (name, color, is_default) VALUES (?, ?, 0)`),
+			d.name, d.color,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type augSeedRow struct {

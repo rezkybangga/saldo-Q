@@ -252,7 +252,6 @@ export default function ContactsPage() {
         successTitle: 'Kategori Ditambahkan',
       });
       setCatForm({ name: '', color: '#0d9468' });
-      setShowCatModal(false);
       await loadAll();
     } catch {
       // handled
@@ -260,13 +259,24 @@ export default function ContactsPage() {
   };
 
   const deleteCategory = async (cat) => {
-    if (!confirm(`Hapus kategori "${cat.name}"?`)) return;
+    if ((cat.usage_count || 0) > 0) {
+      notifyAlert(
+        'error',
+        `Kategori "${cat.name}" masih dipakai oleh ${cat.usage_count} customer. Pindahkan atau hapus data customer terlebih dahulu.`,
+        'Kategori Masih Dipakai'
+      );
+      return;
+    }
+    if (!confirm(`Hapus kategori "${cat.name}" yang tidak terpakai?`)) return;
     try {
       await apiFetch(`/api/contact-categories/${cat.id}`, {
         method: 'DELETE',
         notifySuccess: true,
         successTitle: 'Kategori Dihapus',
       });
+      if (String(filterCatId) === String(cat.id)) {
+        setFilterCatId('');
+      }
       await loadAll();
     } catch {
       // handled
@@ -286,7 +296,7 @@ export default function ContactsPage() {
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setShowCatModal(true)}>
               <Tag className="h-4 w-4" />
-              Kategori Baru
+              Kelola Kategori
             </Button>
             <Button size="sm" onClick={openNew}>
               <Plus className="h-4 w-4" />
@@ -312,6 +322,7 @@ export default function ContactsPage() {
             >
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
               {cat.name}
+              <span className="text-[11px] opacity-70">({cat.usage_count || 0})</span>
             </Button>
           ))}
         </div>
@@ -507,22 +518,45 @@ export default function ContactsPage() {
             </div>
             <Button type="submit" className="w-full">Tambah Kategori</Button>
           </form>
-          <div className="space-y-2 pt-2">
-            {categories.map((cat) => (
-              <div key={cat.id} className="flex items-center justify-between rounded-xl border p-2.5 text-sm">
-                <div className="flex items-center gap-2 font-semibold">
-                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: cat.color }} />
-                  {cat.name}
-                </div>
-                {cat.is_default ? (
-                  <Badge variant="secondary">Bawaan</Badge>
-                ) : (
-                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deleteCategory(cat)}>
-                    Hapus
-                  </Button>
-                )}
+          <div className="space-y-2 pt-2 max-h-64 overflow-y-auto">
+            {categories.length === 0 ? (
+              <div className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
+                Belum ada kategori customer.
               </div>
-            ))}
+            ) : (
+              categories.map((cat) => {
+                const used = Number(cat.usage_count || 0);
+                return (
+                  <div key={cat.id} className="flex items-center justify-between rounded-xl border p-2.5 text-sm">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate">{cat.name}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {used > 0 ? `Dipakai ${used} customer` : 'Tidak terpakai'}
+                        </div>
+                      </div>
+                    </div>
+                    {used > 0 ? (
+                      <Badge variant="secondary" title="Pindahkan atau hapus data customer terlebih dahulu untuk menghapus kategori ini">
+                        Dipakai ({used})
+                      </Badge>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:bg-destructive/10"
+                        onClick={() => deleteCategory(cat)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus
+                      </Button>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
         </DialogContent>
       </Dialog>

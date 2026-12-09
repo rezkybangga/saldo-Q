@@ -55,11 +55,6 @@ CREATE TABLE IF NOT EXISTS contact_categories (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT IGNORE INTO contact_categories (name, color, is_default) VALUES
-    ('Pelanggan', '#2563eb', 1),
-    ('Vendor', '#d97706', 1),
-    ('Instansi', '#059669', 1);
-
 CREATE TABLE IF NOT EXISTS contacts (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     category_id BIGINT NOT NULL,
