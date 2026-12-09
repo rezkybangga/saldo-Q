@@ -13,11 +13,22 @@ type User struct {
 	CreatedAt    string   `json:"created_at"`
 }
 
+type StructuralCategory struct {
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	HierarchyLevel int    `json:"hierarchy_level"`
+	Color          string `json:"color"`
+	CreatedAt      string `json:"created_at"`
+}
+
 type StructuralMember struct {
 	ID                  int64  `json:"id"`
 	FullName            string `json:"full_name"`
 	PositionType        string `json:"position_type"`
 	PositionTitle       string `json:"position_title"`
+	CategoryName        string `json:"category_name"`
+	HierarchyLevel      int    `json:"hierarchy_level"`
+	PhotoURL            string `json:"photo_url"`
 	NIP                 string `json:"nip"`
 	Phone               string `json:"phone"`
 	Email               string `json:"email"`

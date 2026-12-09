@@ -185,6 +185,20 @@ func ensureMigrations(s *Store) error {
 	if err := ensureColumn(s, "structural_members", "current_destination", "VARCHAR(255) NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
+	if err := ensureColumn(s, "structural_members", "category_name", "VARCHAR(100) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "structural_members", "hierarchy_level", "INT NOT NULL DEFAULT 3"); err != nil {
+		return err
+	}
+	structPhotoDef := "TEXT NOT NULL DEFAULT ''"
+	if s.IsMySQL {
+		structPhotoDef = "MEDIUMTEXT"
+	}
+	if err := ensureColumn(s, "structural_members", "photo_url", structPhotoDef); err != nil {
+		return err
+	}
+	_, _ = s.Conn.Exec(`UPDATE structural_members SET category_name = CASE WHEN position_type = 'DIREKTUR' THEN 'Direktur' ELSE 'Pegawai Admin' END, hierarchy_level = CASE WHEN position_type = 'DIREKTUR' THEN 1 ELSE 3 END WHERE COALESCE(category_name, '') = ''`)
 	if err := ensureColumn(s, "document_items", "stock_item_id", "BIGINT"); err != nil {
 		return err
 	}

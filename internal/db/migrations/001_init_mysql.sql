@@ -311,6 +311,21 @@ CREATE TABLE IF NOT EXISTS dispatch_logs (
     FOREIGN KEY (driver_id) REFERENCES structural_members(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS structural_categories (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    hierarchy_level INT NOT NULL DEFAULT 3,
+    color VARCHAR(30) NOT NULL DEFAULT '#059669',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT IGNORE INTO structural_categories (name, hierarchy_level, color) VALUES
+    ('Direktur', 1, '#047857'),
+    ('Wakil Direktur / Manajer', 2, '#0284c7'),
+    ('Pegawai Admin', 3, '#7c3aed'),
+    ('Operator / Produksi', 4, '#d97706'),
+    ('Driver', 5, '#0f766e');
+
 CREATE TABLE IF NOT EXISTS delivery_records (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     delivery_date VARCHAR(20) NOT NULL,

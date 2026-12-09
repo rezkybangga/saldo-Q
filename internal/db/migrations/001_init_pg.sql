@@ -288,6 +288,22 @@ CREATE TABLE IF NOT EXISTS dispatch_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS structural_categories (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    hierarchy_level INTEGER NOT NULL DEFAULT 3,
+    color TEXT NOT NULL DEFAULT '#059669',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO structural_categories (name, hierarchy_level, color) VALUES
+    ('Direktur', 1, '#047857'),
+    ('Wakil Direktur / Manajer', 2, '#0284c7'),
+    ('Pegawai Admin', 3, '#7c3aed'),
+    ('Operator / Produksi', 4, '#d97706'),
+    ('Driver', 5, '#0f766e')
+ON CONFLICT (name) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS delivery_records (
     id BIGSERIAL PRIMARY KEY,
     delivery_date TEXT NOT NULL,

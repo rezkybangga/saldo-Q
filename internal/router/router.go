@@ -102,7 +102,10 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	api.HandleFunc("POST /api/users/{id}/verify", app.VerifyUser)
 	api.HandleFunc("DELETE /api/users/{id}", app.DeleteUser)
 
-	// Struktural (Direktur & Pegawai)
+	// Struktural (Direktur, Manajemen, Admin, Operator & Driver)
+	api.HandleFunc("GET /api/structural/categories", app.ListStructuralCategories)
+	api.HandleFunc("POST /api/structural/categories", app.CreateStructuralCategory)
+	api.HandleFunc("DELETE /api/structural/categories/{id}", app.DeleteStructuralCategory)
 	api.HandleFunc("GET /api/structural", app.ListStructuralMembers)
 	api.HandleFunc("POST /api/structural", app.CreateStructuralMember)
 	api.HandleFunc("PUT /api/structural/{id}", app.UpdateStructuralMember)
