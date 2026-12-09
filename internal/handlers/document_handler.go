@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -11,6 +13,39 @@ import (
 	"saldo-q/internal/models"
 )
 
+func decodeWeighingRecords(raw string) []models.WeighingRecord {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return []models.WeighingRecord{}
+	}
+	var list []models.WeighingRecord
+	if err := json.Unmarshal([]byte(raw), &list); err != nil || list == nil {
+		return []models.WeighingRecord{}
+	}
+	return list
+}
+
+func encodeWeighingRecords(records []models.WeighingRecord) string {
+	clean := []models.WeighingRecord{}
+	for _, r := range records {
+		if strings.TrimSpace(r.Tanggal) == "" && strings.TrimSpace(r.JenisBarang) == "" && strings.TrimSpace(r.NoRecord) == "" && r.Netto <= 0 {
+			continue
+		}
+		if r.Unit == "" {
+			r.Unit = "Ton"
+		}
+		if r.Netto > 0 && r.Price > 0 {
+			r.SubTotal = math.Round(r.Netto * r.Price)
+		}
+		clean = append(clean, r)
+	}
+	b, err := json.Marshal(clean)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
 func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 	docType := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("doc_type")))
 	status := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("status")))
@@ -18,10 +53,11 @@ func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 
 	query := `
 		SELECT id, doc_type, doc_number, doc_date, due_date, contact_id,
-		       recipient_name, recipient_address, recipient_phone, status,
-		       subtotal, discount, tax_percent, tax_amount, total,
+		       recipient_name, recipient_address, recipient_phone,
+		       COALESCE(purchaser_name, ''), COALESCE(seller_name, ''), status,
+		       subtotal, COALESCE(dp1, 0), COALESCE(dp2, 0), discount, tax_percent, tax_amount, total,
 		       payment_method, purpose, notes, signed_by, signed_title, accounting_tx_id,
-		       created_at, updated_at
+		       COALESCE(weighing_records_json, '[]'), created_at, updated_at
 		FROM documents
 		WHERE 1=1
 	`
@@ -52,12 +88,14 @@ func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var d models.Document
 		var cid, txid sql.NullInt64
+		var weighJSON string
 		if err := rows.Scan(
 			&d.ID, &d.DocType, &d.DocNumber, &d.DocDate, &d.DueDate, &cid,
-			&d.RecipientName, &d.RecipientAddress, &d.RecipientPhone, &d.Status,
-			&d.Subtotal, &d.Discount, &d.TaxPercent, &d.TaxAmount, &d.Total,
+			&d.RecipientName, &d.RecipientAddress, &d.RecipientPhone,
+			&d.PurchaserName, &d.SellerName, &d.Status,
+			&d.Subtotal, &d.DP1, &d.DP2, &d.Discount, &d.TaxPercent, &d.TaxAmount, &d.Total,
 			&d.PaymentMethod, &d.Purpose, &d.Notes, &d.SignedBy, &d.SignedTitle, &txid,
-			&d.CreatedAt, &d.UpdatedAt,
+			&weighJSON, &d.CreatedAt, &d.UpdatedAt,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal membaca data dokumen")
 			return
@@ -71,6 +109,7 @@ func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 			d.AccountingTxID = &v
 		}
 		d.Items = a.loadDocumentItems(d.ID)
+		d.WeighingRecords = decodeWeighingRecords(weighJSON)
 		docs = append(docs, d)
 	}
 
@@ -86,19 +125,22 @@ func (a *App) GetDocument(w http.ResponseWriter, r *http.Request) {
 
 	var d models.Document
 	var cid, txid sql.NullInt64
+	var weighJSON string
 	err = a.DB.QueryRow(a.q(`
 		SELECT id, doc_type, doc_number, doc_date, due_date, contact_id,
-		       recipient_name, recipient_address, recipient_phone, status,
-		       subtotal, discount, tax_percent, tax_amount, total,
+		       recipient_name, recipient_address, recipient_phone,
+		       COALESCE(purchaser_name, ''), COALESCE(seller_name, ''), status,
+		       subtotal, COALESCE(dp1, 0), COALESCE(dp2, 0), discount, tax_percent, tax_amount, total,
 		       payment_method, purpose, notes, signed_by, signed_title, accounting_tx_id,
-		       created_at, updated_at
+		       COALESCE(weighing_records_json, '[]'), created_at, updated_at
 		FROM documents WHERE id = ?
 	`), id).Scan(
 		&d.ID, &d.DocType, &d.DocNumber, &d.DocDate, &d.DueDate, &cid,
-		&d.RecipientName, &d.RecipientAddress, &d.RecipientPhone, &d.Status,
-		&d.Subtotal, &d.Discount, &d.TaxPercent, &d.TaxAmount, &d.Total,
+		&d.RecipientName, &d.RecipientAddress, &d.RecipientPhone,
+		&d.PurchaserName, &d.SellerName, &d.Status,
+		&d.Subtotal, &d.DP1, &d.DP2, &d.Discount, &d.TaxPercent, &d.TaxAmount, &d.Total,
 		&d.PaymentMethod, &d.Purpose, &d.Notes, &d.SignedBy, &d.SignedTitle, &txid,
-		&d.CreatedAt, &d.UpdatedAt,
+		&weighJSON, &d.CreatedAt, &d.UpdatedAt,
 	)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "Dokumen tidak ditemukan")
@@ -113,6 +155,7 @@ func (a *App) GetDocument(w http.ResponseWriter, r *http.Request) {
 		d.AccountingTxID = &v
 	}
 	d.Items = a.loadDocumentItems(d.ID)
+	d.WeighingRecords = decodeWeighingRecords(weighJSON)
 	writeJSON(w, http.StatusOK, "", d)
 }
 
@@ -163,17 +206,21 @@ func (a *App) CreateDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 
+	weighJSON := encodeWeighingRecords(req.WeighingRecords)
+
 	docID, err := a.Store.InsertAndGetID(tx, `
 		INSERT INTO documents (
 			doc_type, doc_number, doc_date, due_date, contact_id,
-			recipient_name, recipient_address, recipient_phone, status,
-			subtotal, discount, tax_percent, tax_amount, total,
-			payment_method, purpose, notes, signed_by, signed_title
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		req.DocType, req.DocNumber, req.DocDate, req.DueDate, req.ContactID,
-		req.RecipientName, req.RecipientAddress, req.RecipientPhone, req.Status,
-		req.Subtotal, req.Discount, req.TaxPercent, req.TaxAmount, req.Total,
-		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy, req.SignedTitle,
+			recipient_name, recipient_address, recipient_phone,
+			purchaser_name, seller_name, status,
+			subtotal, dp1, dp2, discount, tax_percent, tax_amount, total,
+			payment_method, purpose, notes, signed_by, signed_title, weighing_records_json
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		req.DocType, strings.TrimSpace(req.DocNumber), req.DocDate, req.DueDate, req.ContactID,
+		req.RecipientName, req.RecipientAddress, req.RecipientPhone,
+		strings.TrimSpace(req.PurchaserName), strings.TrimSpace(req.SellerName), req.Status,
+		req.Subtotal, req.DP1, req.DP2, req.Discount, req.TaxPercent, req.TaxAmount, req.Total,
+		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy, req.SignedTitle, weighJSON,
 	)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Gagal menyimpan dokumen (nomor mungkin duplikat)")
@@ -184,14 +231,14 @@ func (a *App) CreateDocument(w http.ResponseWriter, r *http.Request) {
 		if strings.TrimSpace(it.ItemName) == "" {
 			continue
 		}
-		lineTotal := it.Qty * it.UnitPrice
+		lineTotal := math.Round(it.Qty * it.UnitPrice)
 		if it.Unit == "" {
-			it.Unit = "pcs"
+			it.Unit = "Ton"
 		}
 		_, err := tx.Exec(a.q(`
-			INSERT INTO document_items (document_id, stock_item_id, item_name, qty, unit, unit_price, total_price, description)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-			docID, it.StockItemID, it.ItemName, it.Qty, it.Unit, it.UnitPrice, lineTotal, it.Description,
+			INSERT INTO document_items (document_id, stock_item_id, item_date, item_name, qty, unit, unit_price, total_price, description)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			docID, it.StockItemID, strings.TrimSpace(it.ItemDate), it.ItemName, it.Qty, it.Unit, it.UnitPrice, lineTotal, it.Description,
 		)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal menyimpan item dokumen")
@@ -240,18 +287,25 @@ func (a *App) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 
+	weighJSON := encodeWeighingRecords(req.WeighingRecords)
+
 	res, err := tx.Exec(a.q(`
 		UPDATE documents SET
+			doc_number = CASE WHEN ? <> '' THEN ? ELSE doc_number END,
 			doc_date = ?, due_date = ?, contact_id = ?,
-			recipient_name = ?, recipient_address = ?, recipient_phone = ?, status = ?,
-			subtotal = ?, discount = ?, tax_percent = ?, tax_amount = ?, total = ?,
+			recipient_name = ?, recipient_address = ?, recipient_phone = ?,
+			purchaser_name = ?, seller_name = ?, status = ?,
+			subtotal = ?, dp1 = ?, dp2 = ?, discount = ?, tax_percent = ?, tax_amount = ?, total = ?,
 			payment_method = ?, purpose = ?, notes = ?, signed_by = ?, signed_title = ?,
+			weighing_records_json = ?,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE id = ?`),
+		strings.TrimSpace(req.DocNumber), strings.TrimSpace(req.DocNumber),
 		req.DocDate, req.DueDate, req.ContactID,
-		req.RecipientName, req.RecipientAddress, req.RecipientPhone, req.Status,
-		req.Subtotal, req.Discount, req.TaxPercent, req.TaxAmount, req.Total,
-		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy, req.SignedTitle, id,
+		req.RecipientName, req.RecipientAddress, req.RecipientPhone,
+		strings.TrimSpace(req.PurchaserName), strings.TrimSpace(req.SellerName), req.Status,
+		req.Subtotal, req.DP1, req.DP2, req.Discount, req.TaxPercent, req.TaxAmount, req.Total,
+		req.PaymentMethod, req.Purpose, req.Notes, req.SignedBy, req.SignedTitle, weighJSON, id,
 	)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "Gagal memperbarui dokumen")
@@ -272,14 +326,14 @@ func (a *App) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 		if strings.TrimSpace(it.ItemName) == "" {
 			continue
 		}
-		lineTotal := it.Qty * it.UnitPrice
+		lineTotal := math.Round(it.Qty * it.UnitPrice)
 		if it.Unit == "" {
-			it.Unit = "pcs"
+			it.Unit = "Ton"
 		}
 		if _, err := tx.Exec(a.q(`
-			INSERT INTO document_items (document_id, stock_item_id, item_name, qty, unit, unit_price, total_price, description)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-			id, it.StockItemID, it.ItemName, it.Qty, it.Unit, it.UnitPrice, lineTotal, it.Description,
+			INSERT INTO document_items (document_id, stock_item_id, item_date, item_name, qty, unit, unit_price, total_price, description)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			id, it.StockItemID, strings.TrimSpace(it.ItemDate), it.ItemName, it.Qty, it.Unit, it.UnitPrice, lineTotal, it.Description,
 		); err != nil {
 			writeError(w, http.StatusInternalServerError, "Gagal memperbarui item dokumen")
 			return
@@ -423,7 +477,7 @@ func (a *App) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) loadDocumentItems(docID int64) []models.DocumentItem {
 	rows, err := a.DB.Query(a.q(`
-		SELECT id, document_id, stock_item_id, item_name, qty, unit, unit_price, total_price, description
+		SELECT id, document_id, stock_item_id, COALESCE(item_date, ''), item_name, qty, unit, unit_price, total_price, description
 		FROM document_items WHERE document_id = ? ORDER BY id ASC
 	`), docID)
 	if err != nil {
@@ -435,7 +489,7 @@ func (a *App) loadDocumentItems(docID int64) []models.DocumentItem {
 	for rows.Next() {
 		var it models.DocumentItem
 		var stockID sql.NullInt64
-		if err := rows.Scan(&it.ID, &it.DocumentID, &stockID, &it.ItemName, &it.Qty, &it.Unit, &it.UnitPrice, &it.TotalPrice, &it.Description); err == nil {
+		if err := rows.Scan(&it.ID, &it.DocumentID, &stockID, &it.ItemDate, &it.ItemName, &it.Qty, &it.Unit, &it.UnitPrice, &it.TotalPrice, &it.Description); err == nil {
 			if stockID.Valid {
 				v := stockID.Int64
 				it.StockItemID = &v
@@ -533,15 +587,28 @@ func computeDocumentTotals(d *models.Document) {
 	if len(d.Items) > 0 {
 		var sub float64
 		for i := range d.Items {
-			d.Items[i].TotalPrice = d.Items[i].Qty * d.Items[i].UnitPrice
+			d.Items[i].TotalPrice = math.Round(d.Items[i].Qty * d.Items[i].UnitPrice)
 			sub += d.Items[i].TotalPrice
 		}
 		d.Subtotal = sub
+	}
+	if d.DP1 < 0 {
+		d.DP1 = 0
+	}
+	if d.DP2 < 0 {
+		d.DP2 = 0
+	}
+	if d.Discount < 0 {
+		d.Discount = 0
 	}
 	afterDiscount := d.Subtotal - d.Discount
 	if afterDiscount < 0 {
 		afterDiscount = 0
 	}
-	d.TaxAmount = afterDiscount * (d.TaxPercent / 100.0)
-	d.Total = afterDiscount + d.TaxAmount
+	d.TaxAmount = math.Round(afterDiscount * (d.TaxPercent / 100.0))
+	grand := afterDiscount + d.TaxAmount - d.DP1 - d.DP2
+	if grand < 0 {
+		grand = 0
+	}
+	d.Total = math.Round(grand)
 }

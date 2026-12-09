@@ -1,19 +1,97 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Edit3, Plus, Printer, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  ClipboardPaste,
+  Edit3,
+  Plus,
+  Printer,
+  RefreshCw,
+  Scale,
+  Trash2,
+} from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
-import { formatDateID, formatRupiah, terbilang, todayISO } from '@/lib/format';
+import { formatDateID, formatNumberID, formatRupiah, terbilang, todayISO } from '@/lib/format';
+import { printInvoicePDF } from '@/lib/invoicePdfPrint';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+function parseNumID(val) {
+  if (val === null || val === undefined || val === '' || val === '-') return 0;
+  let s = String(val).replace(/Rp/gi, '').replace(/IDR/gi, '').replace(/\s+/g, '').trim();
+  if (!s || s === '-') return 0;
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, '');
+  } else {
+    s = s.replace(/\./g, '').replace(',', '.');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function fmtShortDate(iso) {
+  if (!iso) return '-';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso;
+  return `${m[3]}-${months[Number(m[2]) - 1] || m[2]}-${m[1].slice(-2)}`;
+}
+
+function parseWeighingPaste(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const rows = [];
+  for (const raw of lines) {
+    if (!raw.trim()) continue;
+    const cols = raw.includes('\t')
+      ? raw.split('\t').map((c) => c.trim())
+      : raw.split('|').map((c) => c.trim()).filter(Boolean);
+    if (cols.length < 5) continue;
+    const joined = cols.join(' ').toUpperCase();
+    if (joined.includes('JENIS BARANG') || joined.includes('NO RECORD') || joined.includes('TOTAL')) continue;
+
+    // Supports either starting with No (col 0 = number) or starting directly with Tanggal
+    const hasNoCol = /^\d+$/.test(cols[0]) && cols.length >= 7;
+    const offset = hasNoCol ? 1 : 0;
+
+    const tanggal = cols[offset] || '';
+    const jenis_barang = cols[offset + 1] || '';
+    const no_record = cols[offset + 2] || '';
+    const no_pol = (cols[offset + 3] || '').toUpperCase();
+    const netto = parseNumID(cols[offset + 4]);
+    let unit = 'Ton';
+    let price = 0;
+
+    // Handle optional Unit column between Netto and Price
+    const nextCol = cols[offset + 5] || '';
+    if (nextCol && !/\d/.test(nextCol)) {
+      unit = nextCol;
+      price = parseNumID(cols[offset + 6]);
+    } else {
+      price = parseNumID(nextCol);
+    }
+
+    if (!jenis_barang && netto <= 0) continue;
+    rows.push({
+      tanggal,
+      jenis_barang,
+      no_record,
+      no_pol,
+      netto: netto > 0 ? String(netto).replace('.', ',') : '',
+      unit: unit || 'Ton',
+      price: price > 0 ? String(price) : '',
+    });
+  }
+  return rows;
+}
 
 export default function DocumentsPage() {
   const { companySettings } = useApp();
@@ -21,6 +99,7 @@ export default function DocumentsPage() {
   const [contacts, setContacts] = useState([]);
   const [structuralMembers, setStructuralMembers] = useState([]);
   const [stockItems, setStockItems] = useState([]);
+  const [fleetVehicles, setFleetVehicles] = useState([]);
   const [filterType, setFilterType] = useState('');
   const [search, setSearch] = useState('');
 
@@ -28,11 +107,15 @@ export default function DocumentsPage() {
   const [editingId, setEditingId] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [selectedSignerId, setSelectedSignerId] = useState('');
+  const [showPasteWeighing, setShowPasteWeighing] = useState(false);
+  const [pasteWeighText, setPasteWeighText] = useState('');
 
   const createEmptyForm = useCallback(
     (type = 'INVOICE', presetStock = null) => {
       const defSigner =
         structuralMembers.find((m) => m.position_type === 'DIREKTUR') || structuralMembers[0] || null;
+      const signerName = defSigner ? defSigner.full_name : companySettings.leader_name || 'Administrator';
+      const signerTitle = defSigner ? defSigner.position_title : companySettings.leader_title || 'Direktur';
       return {
         doc_type: type,
         doc_number: '',
@@ -42,19 +125,24 @@ export default function DocumentsPage() {
         recipient_name: '',
         recipient_address: '',
         recipient_phone: '',
+        purchaser_name: '',
+        seller_name: signerName,
         status: 'TERKIRIM',
         subtotal: 0,
+        dp1: 0,
+        dp2: 0,
         discount: 0,
-        tax_percent: type === 'INVOICE' ? 11 : 0,
+        tax_percent: 0,
         payment_method: 'Transfer Bank',
         purpose: '',
-        notes: '',
-        signed_by: defSigner ? defSigner.full_name : companySettings.leader_name || 'Administrator',
-        signed_title: defSigner ? defSigner.position_title : companySettings.leader_title || 'Direktur',
+        notes: type === 'INVOICE' ? 'TERIMA KASIH semoga tetap menjadi pelanggan kami.' : '',
+        signed_by: signerName,
+        signed_title: signerTitle,
         items: presetStock
           ? [
               {
                 stock_item_id: String(presetStock.id),
+                item_date: fmtShortDate(todayISO()),
                 item_name: presetStock.name,
                 qty: 1,
                 unit: presetStock.unit_name || 'Ton',
@@ -62,7 +150,18 @@ export default function DocumentsPage() {
                 description: '',
               },
             ]
-          : [{ stock_item_id: '', item_name: '', qty: 1, unit: 'Ton', unit_price: 0, description: '' }],
+          : [
+              {
+                stock_item_id: '',
+                item_date: '',
+                item_name: '',
+                qty: '',
+                unit: 'Ton',
+                unit_price: '',
+                description: '',
+              },
+            ],
+        weighing_records: [],
       };
     },
     [structuralMembers, companySettings]
@@ -72,16 +171,18 @@ export default function DocumentsPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [docsData, contactData, structData, stkData] = await Promise.all([
+      const [docsData, contactData, structData, stkData, fleetData] = await Promise.all([
         apiFetch(`/api/documents?doc_type=${encodeURIComponent(filterType)}&q=${encodeURIComponent(search)}`),
         apiFetch('/api/contacts'),
         apiFetch('/api/structural?active_only=1'),
         apiFetch('/api/stock/items'),
+        apiFetch('/api/fleet', { notifyError: false }),
       ]);
       setDocuments(docsData || []);
       setContacts(contactData || []);
       setStructuralMembers(structData || []);
       setStockItems(stkData || []);
+      setFleetVehicles(fleetData?.vehicles || []);
     } catch {
       // handled
     }
@@ -109,6 +210,8 @@ export default function DocumentsPage() {
 
   const openNew = (type) => {
     setEditingId(null);
+    setShowPasteWeighing(false);
+    setPasteWeighText('');
     const def = structuralMembers.find((m) => m.position_type === 'DIREKTUR') || structuralMembers[0];
     setSelectedSignerId(def ? String(def.id) : '');
     setForm(createEmptyForm(type));
@@ -117,6 +220,8 @@ export default function DocumentsPage() {
 
   const openEdit = (doc) => {
     setEditingId(doc.id);
+    setShowPasteWeighing(false);
+    setPasteWeighText('');
     const matchedSigner = structuralMembers.find((m) => m.full_name === doc.signed_by);
     setSelectedSignerId(matchedSigner ? String(matchedSigner.id) : '');
     setForm({
@@ -128,10 +233,14 @@ export default function DocumentsPage() {
       recipient_name: doc.recipient_name,
       recipient_address: doc.recipient_address || '',
       recipient_phone: doc.recipient_phone || '',
+      purchaser_name: doc.purchaser_name || '',
+      seller_name: doc.seller_name || doc.signed_by || companySettings.leader_name || '',
       status: doc.status,
       subtotal: doc.subtotal,
-      discount: doc.discount,
-      tax_percent: doc.tax_percent,
+      dp1: doc.dp1 || 0,
+      dp2: doc.dp2 || 0,
+      discount: doc.discount || 0,
+      tax_percent: doc.tax_percent || 0,
       payment_method: doc.payment_method || 'Transfer Bank',
       purpose: doc.purpose || '',
       notes: doc.notes || '',
@@ -141,9 +250,31 @@ export default function DocumentsPage() {
         doc.items && doc.items.length
           ? doc.items.map((it) => ({
               ...it,
+              item_date: it.item_date || '',
+              qty: it.qty ? String(it.qty) : '',
+              unit_price: it.unit_price ? String(it.unit_price) : '',
               stock_item_id: it.stock_item_id ? String(it.stock_item_id) : '',
             }))
-          : [{ stock_item_id: '', item_name: '', qty: 1, unit: 'Ton', unit_price: 0, description: '' }],
+          : [
+              {
+                stock_item_id: '',
+                item_date: '',
+                item_name: '',
+                qty: '',
+                unit: 'Ton',
+                unit_price: '',
+                description: '',
+              },
+            ],
+      weighing_records: (doc.weighing_records || []).map((w) => ({
+        tanggal: w.tanggal || '',
+        jenis_barang: w.jenis_barang || '',
+        no_record: w.no_record || '',
+        no_pol: w.no_pol || '',
+        netto: w.netto ? String(w.netto).replace('.', ',') : '',
+        unit: w.unit || 'Ton',
+        price: w.price ? String(w.price) : '',
+      })),
     });
     setShowForm(true);
   };
@@ -156,6 +287,7 @@ export default function DocumentsPage() {
       recipient_name: c ? c.name : prev.recipient_name,
       recipient_address: c ? c.address : prev.recipient_address,
       recipient_phone: c ? c.phone : prev.recipient_phone,
+      purchaser_name: c && c.pic_name ? c.pic_name : prev.purchaser_name,
     }));
   };
 
@@ -163,7 +295,12 @@ export default function DocumentsPage() {
     setSelectedSignerId(sid);
     const m = structuralMembers.find((x) => String(x.id) === String(sid));
     if (m) {
-      setForm((prev) => ({ ...prev, signed_by: m.full_name, signed_title: m.position_title }));
+      setForm((prev) => ({
+        ...prev,
+        signed_by: m.full_name,
+        signed_title: m.position_title,
+        seller_name: prev.seller_name || m.full_name,
+      }));
     }
   };
 
@@ -184,14 +321,17 @@ export default function DocumentsPage() {
       stock_item_id: String(stk.id),
       item_name: stk.name,
       unit: stk.unit_name || 'Ton',
-      unit_price: stk.default_price || 0,
+      unit_price: stk.default_price ? String(stk.default_price) : '',
     });
   };
 
   const addItem = () => {
     setForm((prev) => ({
       ...prev,
-      items: [...prev.items, { stock_item_id: '', item_name: '', qty: 1, unit: 'Ton', unit_price: 0, description: '' }],
+      items: [
+        ...prev.items,
+        { stock_item_id: '', item_date: '', item_name: '', qty: '', unit: 'Ton', unit_price: '', description: '' },
+      ],
     }));
   };
 
@@ -200,13 +340,129 @@ export default function DocumentsPage() {
     setForm((prev) => ({ ...prev, items: prev.items.filter((_, i) => i !== idx) }));
   };
 
+  // Weighing records management
+  const addWeighRow = () => {
+    setForm((prev) => {
+      const last = prev.weighing_records[prev.weighing_records.length - 1];
+      const firstItem = prev.items[0];
+      return {
+        ...prev,
+        weighing_records: [
+          ...prev.weighing_records,
+          {
+            tanggal: last?.tanggal || fmtShortDate(prev.doc_date || todayISO()),
+            jenis_barang: last?.jenis_barang || firstItem?.item_name || '',
+            no_record: '',
+            no_pol: last?.no_pol || '',
+            netto: '',
+            unit: last?.unit || firstItem?.unit || 'Ton',
+            price: last?.price || (firstItem?.unit_price ? String(firstItem.unit_price) : ''),
+          },
+        ],
+      };
+    });
+  };
+
+  const updateWeighRow = (idx, patch) => {
+    setForm((prev) => ({
+      ...prev,
+      weighing_records: prev.weighing_records.map((w, i) => (i === idx ? { ...w, ...patch } : w)),
+    }));
+  };
+
+  const removeWeighRow = (idx) => {
+    setForm((prev) => ({
+      ...prev,
+      weighing_records: prev.weighing_records.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const applyPasteWeighing = () => {
+    const parsed = parseWeighingPaste(pasteWeighText);
+    if (parsed.length === 0) {
+      notifyAlert('error', 'Tidak ada baris Data Penimbangan valid yang terbaca.', 'Tempel Data Timbangan');
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      weighing_records: [...prev.weighing_records, ...parsed],
+    }));
+    setPasteWeighText('');
+    setShowPasteWeighing(false);
+    notifyAlert('success', `${parsed.length} baris Data Penimbangan berhasil ditambahkan!`, 'Data Penimbangan');
+  };
+
+  const syncWeighingToInvoiceItems = () => {
+    if (form.weighing_records.length === 0) {
+      notifyAlert('error', 'Tambahkan minimal 1 baris Data Penimbangan terlebih dahulu.', 'Rekap Timbangan');
+      return;
+    }
+    const groups = new Map();
+    for (const w of form.weighing_records) {
+      const name = (w.jenis_barang || '').trim();
+      const netto = parseNumID(w.netto);
+      const price = parseNumID(w.price);
+      const unit = (w.unit || 'Ton').trim();
+      if (!name || netto <= 0) continue;
+      const key = `${name.toUpperCase()}__${unit.toUpperCase()}__${price}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          name,
+          unit,
+          price,
+          totalQty: 0,
+          firstDate: w.tanggal || '',
+          lastDate: w.tanggal || '',
+        });
+      }
+      const g = groups.get(key);
+      g.totalQty += netto;
+      if (w.tanggal) {
+        if (!g.firstDate) g.firstDate = w.tanggal;
+        g.lastDate = w.tanggal;
+      }
+    }
+
+    if (groups.size === 0) {
+      notifyAlert('error', 'Isi Jenis Barang dan Netto (> 0) pada Data Penimbangan.', 'Rekap Timbangan');
+      return;
+    }
+
+    const nextItems = Array.from(groups.values()).map((g) => ({
+      stock_item_id: '',
+      item_date:
+        g.firstDate && g.lastDate && g.firstDate !== g.lastDate
+          ? `${g.firstDate} - ${g.lastDate}`
+          : g.firstDate || '',
+      item_name: g.name,
+      qty: String(Number(g.totalQty.toFixed(2))),
+      unit: g.unit,
+      unit_price: g.price ? String(g.price) : '',
+      description: '',
+    }));
+
+    setForm((prev) => ({ ...prev, items: nextItems }));
+    notifyAlert(
+      'success',
+      `Berhasil merekap ${form.weighing_records.length} baris penimbangan ke ${nextItems.length} baris item Invoice!`,
+      'Rekap Otomatis'
+    );
+  };
+
+  // Live totals
   const computedSubtotal =
     form.doc_type === 'KWITANSI' && !form.items.some((i) => i.item_name.trim())
       ? Number(form.subtotal || 0)
-      : form.items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.unit_price || 0), 0);
+      : form.items.reduce((s, it) => s + Math.round(parseNumID(it.qty) * parseNumID(it.unit_price)), 0);
   const afterDisc = Math.max(0, computedSubtotal - Number(form.discount || 0));
-  const taxAmt = afterDisc * (Number(form.tax_percent || 0) / 100);
-  const computedTotal = afterDisc + taxAmt;
+  const taxAmt = Math.round(afterDisc * (Number(form.tax_percent || 0) / 100));
+  const computedTotal = Math.max(0, afterDisc + taxAmt - Number(form.dp1 || 0) - Number(form.dp2 || 0));
+
+  const weighTotalNetto = form.weighing_records.reduce((s, w) => s + parseNumID(w.netto), 0);
+  const weighTotalSub = form.weighing_records.reduce(
+    (s, w) => s + Math.round(parseNumID(w.netto) * parseNumID(w.price)),
+    0
+  );
 
   const saveDocument = async (e) => {
     e.preventDefault();
@@ -214,8 +470,8 @@ export default function DocumentsPage() {
       notifyAlert('error', 'Nama penerima / pelanggan wajib diisi.', 'Validasi Dokumen');
       return;
     }
-    if (computedTotal <= 0) {
-      notifyAlert('error', 'Total nominal dokumen harus lebih besar dari Rp 0.', 'Validasi Dokumen');
+    if (computedSubtotal <= 0 && form.doc_type !== 'KWITANSI') {
+      notifyAlert('error', 'Isi minimal satu item dengan Qtt dan Price > 0.', 'Validasi Dokumen');
       return;
     }
     if (form.doc_type === 'KWITANSI' && !form.purpose.trim()) {
@@ -227,20 +483,42 @@ export default function DocumentsPage() {
       .filter((i) => i.item_name.trim() !== '')
       .map((i) => ({
         stock_item_id: i.stock_item_id ? Number(i.stock_item_id) : null,
+        item_date: (i.item_date || '').trim(),
         item_name: i.item_name.trim(),
-        qty: Number(i.qty || 1),
+        qty: parseNumID(i.qty) || 1,
         unit: i.unit || 'Ton',
-        unit_price: Number(i.unit_price || 0),
+        unit_price: parseNumID(i.unit_price),
         description: i.description || '',
       }));
 
+    const cleanWeighing = form.weighing_records
+      .filter((w) => w.jenis_barang.trim() || w.no_record.trim() || parseNumID(w.netto) > 0)
+      .map((w) => {
+        const netto = parseNumID(w.netto);
+        const price = parseNumID(w.price);
+        return {
+          tanggal: (w.tanggal || '').trim(),
+          jenis_barang: (w.jenis_barang || '').trim(),
+          no_record: (w.no_record || '').trim(),
+          no_pol: (w.no_pol || '').trim().toUpperCase(),
+          netto,
+          unit: (w.unit || 'Ton').trim(),
+          price,
+          sub_total: Math.round(netto * price),
+        };
+      });
+
     const payload = {
       ...form,
+      doc_number: (form.doc_number || '').trim(),
       contact_id: form.contact_id ? Number(form.contact_id) : null,
       subtotal: computedSubtotal,
+      dp1: Number(form.dp1 || 0),
+      dp2: Number(form.dp2 || 0),
       discount: Number(form.discount || 0),
       tax_percent: Number(form.tax_percent || 0),
       items: cleanItems,
+      weighing_records: cleanWeighing,
     };
 
     try {
@@ -291,6 +569,7 @@ export default function DocumentsPage() {
         notifySuccess: true,
         successTitle: 'Dokumen Dihapus',
       });
+      if (previewDoc?.id === doc.id) setPreviewDoc(null);
       await loadAll();
     } catch {
       // handled
@@ -304,7 +583,7 @@ export default function DocumentsPage() {
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight">Nota, Invoice &amp; Kwitansi</h1>
             <p className="text-sm text-muted-foreground">
-              Buat tagihan profesional, keluarkan stok barang langsung via Invoice, terbilang otomatis, &amp; cetak PDF.
+              Invoice korporat lengkap dengan DP 1/DP 2, Disc/Retur, Lampiran Data Penimbangan, &amp; cetak PDF profesional.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -346,9 +625,9 @@ export default function DocumentsPage() {
                 <TableRow>
                   <TableHead>Nomor &amp; Tanggal</TableHead>
                   <TableHead>Jenis</TableHead>
-                  <TableHead>Penerima</TableHead>
+                  <TableHead>Penerima &amp; Lampiran</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Grand Total</TableHead>
                   <TableHead className="text-center">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
@@ -363,7 +642,7 @@ export default function DocumentsPage() {
                   documents.map((doc) => (
                     <TableRow key={doc.id}>
                       <TableCell>
-                        <div className="font-bold">{doc.doc_number}</div>
+                        <div className="font-bold font-mono text-xs">{doc.doc_number}</div>
                         <div className="text-xs text-muted-foreground">{formatDateID(doc.doc_date)}</div>
                       </TableCell>
                       <TableCell>
@@ -381,14 +660,30 @@ export default function DocumentsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="font-semibold">{doc.recipient_name}</div>
-                        {doc.items?.some((x) => x.stock_item_id) && (
-                          <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            Terhubung ke Stok Barang
-                          </div>
-                        )}
+                        <div className="flex flex-wrap gap-2 mt-0.5">
+                          {doc.weighing_records?.length > 0 && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                              <Scale className="h-3 w-3" />
+                              {doc.weighing_records.length} Data Penimbangan
+                            </span>
+                          )}
+                          {doc.items?.some((x) => x.stock_item_id) && (
+                            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              Terhubung ke Stok
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={doc.status === 'LUNAS' ? 'success' : doc.status === 'BATAL' ? 'destructive' : 'secondary'}>
+                        <Badge
+                          variant={
+                            doc.status === 'LUNAS'
+                              ? 'success'
+                              : doc.status === 'BATAL'
+                              ? 'destructive'
+                              : 'secondary'
+                          }
+                        >
                           {doc.status}
                         </Badge>
                       </TableCell>
@@ -399,7 +694,7 @@ export default function DocumentsPage() {
                         <div className="inline-flex flex-wrap justify-center gap-1.5">
                           <Button size="sm" variant="outline" onClick={() => setPreviewDoc(doc)}>
                             <Printer className="h-3.5 w-3.5" />
-                            Cetak
+                            Pratinjau / PDF
                           </Button>
                           {doc.status !== 'LUNAS' && (
                             <Button size="sm" variant="success" onClick={() => markPaid(doc)}>
@@ -428,14 +723,17 @@ export default function DocumentsPage() {
           </CardContent>
         </Card>
 
-        {/* Printable Document Preview */}
+        {/* Redesigned Executive On-Screen Preview */}
         {previewDoc && (
-          <Card className="print-only-area border-2 border-primary/30 bg-white text-slate-900">
-            <CardContent className="p-6 space-y-5">
-              <div className="no-print flex items-center justify-between border-b pb-3">
-                <span className="text-sm font-bold text-slate-700">Pratinjau Cetak {previewDoc.doc_type}</span>
+          <Card className="border-2 border-blue-900/20 bg-white text-slate-900 shadow-lg">
+            <CardContent className="p-6 sm:p-8 space-y-6">
+              {/* Preview Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <div className="text-sm font-bold text-slate-700">
+                  Pratinjau {previewDoc.doc_type} — <span className="font-mono text-blue-900">{previewDoc.doc_number}</span>
+                </div>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => window.print()}>
+                  <Button size="sm" onClick={() => printInvoicePDF(previewDoc, companySettings)}>
                     <Printer className="h-4 w-4" />
                     Cetak / Simpan PDF
                   </Button>
@@ -445,33 +743,47 @@ export default function DocumentsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
-                <div>
-                  <h2 className="text-xl font-extrabold">{companySettings.company_name}</h2>
-                  <p className="text-xs text-slate-600">{companySettings.address}</p>
-                  <p className="text-xs text-slate-600">
-                    Telp: {companySettings.phone} • Email: {companySettings.email}
-                  </p>
+              {/* Executive Invoice Header */}
+              <div className="flex flex-wrap items-start justify-between gap-6 border-b-4 border-double border-blue-900 pb-5">
+                <div className="flex items-start gap-3.5 max-w-md">
+                  <div className="flex h-14 w-12 shrink-0 items-center justify-center rounded-b-2xl rounded-t-md border-2 border-blue-900 bg-blue-50 text-lg font-black text-blue-900 shadow-sm">
+                    TB
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-black uppercase tracking-wide text-slate-900">
+                      {companySettings.company_name || 'CV. TELAGA ARTA BARAKA'}
+                    </h2>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-blue-900">Kantor</div>
+                    <p className="text-xs text-slate-600 whitespace-pre-line">{companySettings.address}</p>
+                    <p className="text-xs text-slate-600">Tlp. {companySettings.phone}</p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-lg font-extrabold tracking-wider text-emerald-700">{previewDoc.doc_type}</div>
-                  <div className="font-mono text-sm font-bold">{previewDoc.doc_number}</div>
-                  <div className="text-xs text-slate-600">Tanggal: {formatDateID(previewDoc.doc_date)}</div>
+
+                <div className="text-left sm:text-right space-y-2">
+                  <div className="text-2xl font-black tracking-widest text-blue-900">{previewDoc.doc_type}</div>
+                  <div className="inline-block rounded-lg border border-slate-200 border-l-4 border-l-blue-900 bg-slate-50 px-3 py-2 text-left text-xs">
+                    <div>
+                      <span className="text-slate-500">Date :</span>{' '}
+                      <strong className="font-mono">{fmtShortDate(previewDoc.doc_date)}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">No :</span>{' '}
+                      <strong className="font-mono">{previewDoc.doc_number}</strong>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
-                <div>
-                  <div className="text-xs font-bold uppercase text-slate-500">Kepada Yth:</div>
-                  <div className="font-bold">{previewDoc.recipient_name}</div>
-                  <div className="text-xs text-slate-600">{previewDoc.recipient_address}</div>
-                  <div className="text-xs text-slate-600">{previewDoc.recipient_phone}</div>
-                </div>
-                <div className="sm:text-right text-xs space-y-1">
-                  <div>Status: <strong>{previewDoc.status}</strong></div>
-                  <div>Metode Bayar: <strong>{previewDoc.payment_method}</strong></div>
-                  {previewDoc.due_date && <div>Jatuh Tempo: <strong>{formatDateID(previewDoc.due_date)}</strong></div>}
-                </div>
+              {/* Kepada Yth */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-sm">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Kepada Yth :</div>
+                <div className="text-base font-black uppercase text-slate-900">{previewDoc.recipient_name}</div>
+                {previewDoc.purchaser_name && (
+                  <div className="text-xs font-semibold text-slate-700">Purchaser: {previewDoc.purchaser_name}</div>
+                )}
+                {previewDoc.recipient_address && (
+                  <div className="text-xs text-slate-600 whitespace-pre-line">{previewDoc.recipient_address}</div>
+                )}
               </div>
 
               {previewDoc.doc_type === 'KWITANSI' ? (
@@ -482,67 +794,203 @@ export default function DocumentsPage() {
                   </div>
                   <div>
                     <span className="text-slate-500">Uang sejumlah:</span>{' '}
-                    <strong className="italic text-emerald-800">{terbilang(previewDoc.total)}</strong>
+                    <strong className="italic text-blue-900">{terbilang(previewDoc.total)}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-500">Untuk pembayaran:</span>{' '}
-                    <strong>{previewDoc.purpose}</strong>
-                  </div>
-                  <div className="pt-2 text-xl font-extrabold tabular-nums">
-                    Total: {formatRupiah(previewDoc.total)}
+                    <span className="text-slate-500">Untuk pembayaran:</span> <strong>{previewDoc.purpose}</strong>
                   </div>
                 </div>
               ) : (
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-y border-slate-300 bg-slate-100 text-left text-xs uppercase">
-                      <th className="p-2">Item / Material</th>
-                      <th className="p-2 text-right">Qty</th>
-                      <th className="p-2">Satuan</th>
-                      <th className="p-2 text-right">Harga</th>
-                      <th className="p-2 text-right">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(previewDoc.items || []).map((it, i) => (
-                      <tr key={i} className="border-b border-slate-200">
-                        <td className="p-2 font-medium">{it.item_name}</td>
-                        <td className="p-2 text-right tabular-nums">{it.qty}</td>
-                        <td className="p-2">{it.unit}</td>
-                        <td className="p-2 text-right tabular-nums">{formatRupiah(it.unit_price)}</td>
-                        <td className="p-2 text-right font-bold tabular-nums">{formatRupiah(it.total_price)}</td>
+                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-[#1e3a5f] text-white text-xs uppercase tracking-wider">
+                        <th className="px-3 py-2.5 text-center">Tgl</th>
+                        <th className="px-3 py-2.5 text-left">Description</th>
+                        <th className="px-3 py-2.5 text-right">Qtt</th>
+                        <th className="px-3 py-2.5 text-center">Unit</th>
+                        <th className="px-3 py-2.5 text-right">Price</th>
+                        <th className="px-3 py-2.5 text-right">Sub Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {(previewDoc.items || []).map((it, i) => (
+                        <tr key={i}>
+                          <td className="px-3 py-2.5 text-center text-xs text-slate-600 whitespace-nowrap">
+                            {it.item_date || fmtShortDate(previewDoc.doc_date)}
+                          </td>
+                          <td className="px-3 py-2.5 font-bold">{it.item_name}</td>
+                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                            {formatNumberID(it.qty)}
+                          </td>
+                          <td className="px-3 py-2.5 text-center text-xs">{it.unit}</td>
+                          <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
+                            {formatRupiah(it.unit_price)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-extrabold tabular-nums whitespace-nowrap">
+                            {formatRupiah(it.total_price)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
-              <div className="flex flex-wrap items-end justify-between gap-4 pt-3">
-                <div className="text-xs text-slate-600 max-w-sm">
-                  <div>Pembayaran ke: {companySettings.bank_name} — {companySettings.bank_account} a.n. {companySettings.bank_holder}</div>
-                  {previewDoc.notes && <div className="mt-1">Catatan: {previewDoc.notes}</div>}
-                </div>
-                <div className="text-right space-y-1 text-sm tabular-nums">
-                  {previewDoc.doc_type !== 'KWITANSI' && (
-                    <>
-                      <div>Subtotal: <strong>{formatRupiah(previewDoc.subtotal)}</strong></div>
-                      {previewDoc.discount > 0 && <div>Diskon: -{formatRupiah(previewDoc.discount)}</div>}
-                      {previewDoc.tax_percent > 0 && (
-                        <div>PPN ({previewDoc.tax_percent}%): {formatRupiah(previewDoc.tax_amount)}</div>
-                      )}
-                    </>
-                  )}
-                  <div className="text-lg font-extrabold text-emerald-700">
-                    TOTAL: {formatRupiah(previewDoc.total)}
+              {/* Bottom Summary (Greeting + Bank BCA left, Total/DP1/DP2/Disc/Grand Total right) */}
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-12 items-start">
+                <div className="md:col-span-7 space-y-3">
+                  <div className="rounded-lg border-l-4 border-l-red-600 bg-red-50 px-3 py-2 text-xs font-bold italic text-red-700">
+                    {previewDoc.notes || 'TERIMA KASIH semoga tetap menjadi pelanggan kami.'}
                   </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1">
+                    <div className="font-semibold text-slate-600">
+                      Pembayaran dapat di Transfer ke {companySettings.bank_name || 'Bank BCA'} :
+                    </div>
+                    <div className="font-mono text-base font-black tracking-wider text-blue-900">
+                      {companySettings.bank_account}
+                    </div>
+                    <div className="font-extrabold uppercase text-slate-900">
+                      A.n {companySettings.bank_holder || companySettings.company_name}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-5 overflow-hidden rounded-xl border border-slate-300 text-xs">
+                  <table className="w-full border-collapse">
+                    <tbody className="divide-y divide-slate-200">
+                      {previewDoc.doc_type !== 'KWITANSI' && (
+                        <>
+                          <tr>
+                            <td className="px-3 py-2 font-bold text-slate-700">Total</td>
+                            <td className="px-2 py-2 text-slate-500">Rp.</td>
+                            <td className="px-3 py-2 text-right font-bold tabular-nums">
+                              {new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.subtotal || 0))}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="px-3 py-2 font-bold text-slate-700">DP 1</td>
+                            <td className="px-2 py-2 text-slate-500">Rp.</td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {previewDoc.dp1 > 0 ? new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.dp1)) : ''}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="px-3 py-2 font-bold text-slate-700">DP 2</td>
+                            <td className="px-2 py-2 text-slate-500">Rp.</td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {previewDoc.dp2 > 0 ? new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.dp2)) : ''}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="px-3 py-2 font-bold italic text-red-600">Disc / Retur :</td>
+                            <td className="px-2 py-2 text-slate-500">Rp.</td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {previewDoc.discount > 0
+                                ? new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.discount))
+                                : ''}
+                            </td>
+                          </tr>
+                          {previewDoc.tax_percent > 0 && (
+                            <tr>
+                              <td className="px-3 py-2 font-bold text-slate-700">PPN ({previewDoc.tax_percent}%)</td>
+                              <td className="px-2 py-2 text-slate-500">Rp.</td>
+                              <td className="px-3 py-2 text-right tabular-nums">
+                                {new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.tax_amount || 0))}
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      )}
+                      <tr className="bg-[#1e3a5f] text-white text-sm">
+                        <td className="px-3 py-2.5 font-black">Grand Total :</td>
+                        <td className="px-2 py-2.5 font-bold">Rp.</td>
+                        <td className="px-3 py-2.5 text-right font-black tabular-nums">
+                          {new Intl.NumberFormat('id-ID').format(Math.round(previewDoc.total || 0))}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
 
-              <div className="flex justify-end pt-6">
-                <div className="text-center text-xs">
-                  <div>{companySettings.city || 'Jakarta'}, {formatDateID(previewDoc.doc_date)}</div>
-                  <div className="mt-14 font-bold underline">{previewDoc.signed_by}</div>
-                  <div className="text-slate-600">{previewDoc.signed_title}</div>
+              {/* Weighing Records Lampiran Preview */}
+              {previewDoc.weighing_records?.length > 0 && (
+                <div className="pt-4 border-t-2 border-dashed border-slate-300 space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-blue-900 pb-2">
+                    <div>
+                      <h3 className="text-base font-black uppercase tracking-wide text-slate-900">DATA PENIMBANGAN</h3>
+                      <div className="text-xs text-slate-500">
+                        Lampiran Invoice {previewDoc.doc_number} &bull; {previewDoc.weighing_records.length} record
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <div className="text-[10px] font-extrabold uppercase text-blue-900">Purchaser</div>
+                      {previewDoc.purchaser_name && <div className="font-bold">{previewDoc.purchaser_name}</div>}
+                      <div className="font-black uppercase">{previewDoc.recipient_name}</div>
+                      <div className="text-slate-600">{previewDoc.recipient_address}</div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <div className="text-[10px] font-extrabold uppercase text-blue-900">Seller</div>
+                      <div className="font-bold">{previewDoc.seller_name || previewDoc.signed_by}</div>
+                      <div className="font-black uppercase">{companySettings.company_name}</div>
+                      <div className="text-slate-600">{companySettings.city}</div>
+                    </div>
+                  </div>
+
+                  <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
+                    <table className="w-full border-collapse text-xs">
+                      <thead className="sticky top-0 bg-[#1e3a5f] text-white text-[10px] uppercase">
+                        <tr>
+                          <th className="px-2 py-2 text-center">No</th>
+                          <th className="px-2 py-2 text-center">Tanggal</th>
+                          <th className="px-2 py-2 text-left">Jenis Barang</th>
+                          <th className="px-2 py-2 text-center">No Record</th>
+                          <th className="px-2 py-2 text-center">No Pol</th>
+                          <th className="px-2 py-2 text-right">Netto</th>
+                          <th className="px-2 py-2 text-center">Unit</th>
+                          <th className="px-2 py-2 text-right">Price</th>
+                          <th className="px-2 py-2 text-right">Sub Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {previewDoc.weighing_records.map((w, idx) => (
+                          <tr key={idx} className="even:bg-slate-50">
+                            <td className="px-2 py-1.5 text-center text-slate-500 tabular-nums">{idx + 1}</td>
+                            <td className="px-2 py-1.5 text-center tabular-nums whitespace-nowrap">{w.tanggal}</td>
+                            <td className="px-2 py-1.5 font-semibold">{w.jenis_barang}</td>
+                            <td className="px-2 py-1.5 text-center font-mono">{w.no_record}</td>
+                            <td className="px-2 py-1.5 text-center font-mono font-bold whitespace-nowrap">{w.no_pol}</td>
+                            <td className="px-2 py-1.5 text-right font-bold tabular-nums">{formatNumberID(w.netto)}</td>
+                            <td className="px-2 py-1.5 text-center">{w.unit || 'Ton'}</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                              {formatRupiah(w.price)}
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap">
+                              {formatRupiah(w.sub_total || Math.round(Number(w.netto || 0) * Number(w.price || 0)))}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Hormat Kami Signature */}
+              <div className="flex justify-end pt-4">
+                <div className="text-center text-xs w-52">
+                  <div className="text-slate-500">
+                    {companySettings.city || 'Jember'}, {formatDateID(previewDoc.doc_date)}
+                  </div>
+                  <div className="font-extrabold uppercase tracking-wide mt-0.5">HORMAT KAMI</div>
+                  <div className="mt-14 border-t border-slate-900 pt-1 font-black uppercase">
+                    {previewDoc.signed_by || previewDoc.seller_name}
+                  </div>
+                  {previewDoc.signed_title && <div className="text-slate-600">{previewDoc.signed_title}</div>}
                 </div>
               </div>
             </CardContent>
@@ -552,19 +1000,33 @@ export default function DocumentsPage() {
 
       {/* Modal Create / Edit Document */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? `Edit ${form.doc_type}` : `Buat ${form.doc_type} Baru`}</DialogTitle>
+            <DialogDescription>
+              Input lengkap sesuai format Invoice &amp; Lampiran Data Penimbangan {companySettings.company_name}.
+            </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={saveDocument} className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Row 1: Doc Number, Date, Due Date, Contact */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
-                <Label>Tanggal Dokumen</Label>
+                <Label>No. {form.doc_type} (Opsional)</Label>
+                <Input
+                  placeholder="Contoh: IN-DBM/15/2026"
+                  className="font-mono"
+                  value={form.doc_number}
+                  onChange={(e) => setForm({ ...form, doc_number: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Date / Tanggal *</Label>
                 <Input
                   type="date"
                   value={form.doc_date}
                   onChange={(e) => setForm({ ...form, doc_date: e.target.value })}
+                  required
                 />
               </div>
               <div className="space-y-1.5">
@@ -592,34 +1054,39 @@ export default function DocumentsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Row 2: Kepada Yth (Purchaser) & Seller */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-1.5">
-                <Label>Nama Penerima *</Label>
+                <Label>Kepada Yth / Perusahaan *</Label>
                 <Input
+                  placeholder="Contoh: PT. DUTA BANGSA MANDIRI"
                   value={form.recipient_name}
                   onChange={(e) => setForm({ ...form, recipient_name: e.target.value })}
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Telepon Penerima</Label>
+                <Label>Nama PIC / Purchaser</Label>
                 <Input
-                  value={form.recipient_phone}
-                  onChange={(e) => setForm({ ...form, recipient_phone: e.target.value })}
+                  placeholder="Contoh: GHEA ALFA DEWANGGA"
+                  value={form.purchaser_name}
+                  onChange={(e) => setForm({ ...form, purchaser_name: e.target.value })}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Metode Pembayaran</Label>
+                <Label>Telepon Penerima</Label>
                 <Input
-                  value={form.payment_method}
-                  onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+                  placeholder="08xx-xxxx-xxxx"
+                  value={form.recipient_phone}
+                  onChange={(e) => setForm({ ...form, recipient_phone: e.target.value })}
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Alamat Penerima</Label>
+              <Label>Alamat Penerima (Kepada Yth)</Label>
               <Input
+                placeholder="Contoh: PASREPAN-PASURUAN, JAWA TIMUR"
                 value={form.recipient_address}
                 onChange={(e) => setForm({ ...form, recipient_address: e.target.value })}
               />
@@ -630,7 +1097,7 @@ export default function DocumentsPage() {
                 <div className="space-y-1.5">
                   <Label>Untuk Pembayaran *</Label>
                   <Input
-                    placeholder="Contoh: Pembayaran Koral 2-3 sebanyak 20 Ton"
+                    placeholder="Contoh: Pembayaran Split 1-2 sebanyak 20 Ton"
                     value={form.purpose}
                     onChange={(e) => setForm({ ...form, purpose: e.target.value })}
                   />
@@ -647,110 +1114,358 @@ export default function DocumentsPage() {
               </div>
             )}
 
-            {/* Items Section (supports picking directly from Stock!) */}
-            <div className="rounded-xl border bg-muted/20 p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-foreground">Rincian Item / Pengeluaran Stok Barang</Label>
-                <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                  + Tambah Baris
-                </Button>
-              </div>
+            {/* Main Invoice Items Section (Tgl | Description | Qtt | Unit | Price | Sub Total) */}
+            {form.doc_type !== 'KWITANSI' && (
+              <div className="rounded-xl border bg-muted/20 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-sm font-extrabold text-foreground">
+                      Rincian Item {form.doc_type} (Tgl, Description, Qtt, Unit, Price)
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Bisa diisi manual atau direkap otomatis dari Lampiran Data Penimbangan di bawah.
+                    </p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" onClick={addItem}>
+                    <Plus className="h-3.5 w-3.5" />
+                    Tambah Baris Item
+                  </Button>
+                </div>
 
-              {form.items.map((it, idx) => (
-                <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border bg-card p-2.5 sm:grid-cols-12 items-end">
-                  <div className="sm:col-span-4 space-y-1">
-                    <Label className="text-[10px]">Ambil dari Stok (Opsional)</Label>
-                    <select
-                      className="flex h-9 w-full rounded-lg border border-input bg-background px-2 text-xs"
-                      value={it.stock_item_id || ''}
-                      onChange={(e) => handlePickStockForItem(idx, e.target.value)}
+                {form.items.map((it, idx) => {
+                  const rowSub = Math.round(parseNumID(it.qty) * parseNumID(it.unit_price));
+                  return (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 gap-2 rounded-xl border bg-card p-3 sm:grid-cols-12 items-end"
                     >
-                      <option value="">-- Item Manual (Non-Stok) --</option>
-                      {stockItems.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          [STOK] {s.name} (Sisa: {s.current_stock} {s.unit_name})
-                        </option>
-                      ))}
-                    </select>
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[10px]">Tgl / Periode</Label>
+                        <Input
+                          className="h-9 text-xs"
+                          placeholder="12 nov - 3 des 26"
+                          value={it.item_date || ''}
+                          onChange={(e) => updateItem(idx, { item_date: e.target.value })}
+                        />
+                      </div>
+                      <div className="sm:col-span-3 space-y-1">
+                        <Label className="text-[10px]">Description / Barang *</Label>
+                        <Input
+                          className="h-9 text-xs font-semibold"
+                          placeholder="SPLIT 1 - 2"
+                          value={it.item_name}
+                          onChange={(e) => updateItem(idx, { item_name: e.target.value })}
+                        />
+                      </div>
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[10px]">Ambil Stok (Opsional)</Label>
+                        <select
+                          className="flex h-9 w-full rounded-lg border border-input bg-background px-2 text-[11px]"
+                          value={it.stock_item_id || ''}
+                          onChange={(e) => handlePickStockForItem(idx, e.target.value)}
+                        >
+                          <option value="">-- Manual --</option>
+                          {stockItems.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name} ({s.current_stock} {s.unit_name})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-1 space-y-1">
+                        <Label className="text-[10px]">Qtt</Label>
+                        <Input
+                          className="h-9 text-xs tabular-nums"
+                          placeholder="726,58"
+                          value={it.qty}
+                          onChange={(e) => updateItem(idx, { qty: e.target.value })}
+                        />
+                      </div>
+                      <div className="sm:col-span-1 space-y-1">
+                        <Label className="text-[10px]">Unit</Label>
+                        <Input
+                          className="h-9 text-xs"
+                          placeholder="Ton"
+                          value={it.unit}
+                          onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                        />
+                      </div>
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[10px]">Price (Rp)</Label>
+                        <Input
+                          type="number"
+                          step="any"
+                          className="h-9 text-xs tabular-nums"
+                          placeholder="140000"
+                          value={it.unit_price}
+                          onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
+                        />
+                      </div>
+                      <div className="sm:col-span-1 flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-9 w-9 text-destructive"
+                          onClick={() => removeItem(idx)}
+                          title="Hapus baris"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <div className="sm:col-span-12 flex justify-end text-[11px] font-bold text-primary tabular-nums">
+                        Sub Total: {formatRupiah(rowSub)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* DATA PENIMBANGAN Attachment Section (for INVOICE) */}
+            {form.doc_type === 'INVOICE' && (
+              <div className="rounded-xl border border-blue-500/30 bg-blue-500/[0.03] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-sm font-extrabold flex items-center gap-1.5 text-blue-900 dark:text-blue-300">
+                      <Scale className="h-4 w-4" />
+                      Lampiran DATA PENIMBANGAN ({form.weighing_records.length} Baris)
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Otomatis dicetak di halaman ke-2+ PDF Invoice (Tanggal, Jenis Barang, No Record, No Pol, Netto, Price, Sub Total).
+                    </p>
                   </div>
-                  <div className="sm:col-span-3 space-y-1">
-                    <Label className="text-[10px]">Nama Item</Label>
-                    <Input
-                      className="h-9 text-xs"
-                      value={it.item_name}
-                      onChange={(e) => updateItem(idx, { item_name: e.target.value })}
-                    />
-                  </div>
-                  <div className="sm:col-span-1 space-y-1">
-                    <Label className="text-[10px]">Qty</Label>
-                    <Input
-                      type="number"
-                      step="any"
-                      className="h-9 text-xs tabular-nums"
-                      value={it.qty}
-                      onChange={(e) => updateItem(idx, { qty: e.target.value })}
-                    />
-                  </div>
-                  <div className="sm:col-span-1 space-y-1">
-                    <Label className="text-[10px]">Satuan</Label>
-                    <Input
-                      className="h-9 text-xs"
-                      value={it.unit}
-                      onChange={(e) => updateItem(idx, { unit: e.target.value })}
-                    />
-                  </div>
-                  <div className="sm:col-span-2 space-y-1">
-                    <Label className="text-[10px]">Harga Satuan</Label>
-                    <Input
-                      type="number"
-                      step="any"
-                      className="h-9 text-xs tabular-nums"
-                      value={it.unit_price}
-                      onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
-                    />
-                  </div>
-                  <div className="sm:col-span-1 flex justify-end">
+                  <div className="flex flex-wrap gap-1.5">
                     <Button
                       type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-9 w-9 text-destructive"
-                      onClick={() => removeItem(idx)}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShowPasteWeighing((v) => !v)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <ClipboardPaste className="h-3.5 w-3.5" />
+                      Tempel Cepat
+                    </Button>
+                    {form.weighing_records.length > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+                        onClick={syncWeighingToInvoiceItems}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Rekap ke Item Invoice
+                      </Button>
+                    )}
+                    <Button type="button" size="sm" onClick={addWeighRow}>
+                      <Plus className="h-3.5 w-3.5" />
+                      Tambah Baris Timbangan
                     </Button>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                {showPasteWeighing && (
+                  <div className="rounded-xl border bg-card p-3 space-y-2">
+                    <div className="text-xs font-semibold">
+                      Tempel langsung daftar penimbangan (kolom: No, Tanggal, Jenis Barang, No Record, No Pol, Netto, Unit, Price):
+                    </div>
+                    <textarea
+                      rows={5}
+                      className="w-full rounded-lg border border-input bg-background p-2.5 font-mono text-xs"
+                      placeholder={'1\t12-Nov-26\tSPLIT 1 - 2\t10554\tP 8715 GJ\t13,73\tTon\t140000'}
+                      value={pasteWeighText}
+                      onChange={(e) => setPasteWeighText(e.target.value)}
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => setShowPasteWeighing(false)}>
+                        Tutup
+                      </Button>
+                      <Button type="button" size="sm" onClick={applyPasteWeighing}>
+                        Tambahkan ke Tabel Timbangan
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {form.weighing_records.length > 0 && (
+                  <div className="max-h-64 overflow-auto rounded-lg border bg-card">
+                    <datalist id="invoice-plate-list">
+                      {fleetVehicles
+                        .filter((v) => v.plate_number)
+                        .map((v) => (
+                          <option key={v.id} value={v.plate_number}>
+                            {v.name}
+                          </option>
+                        ))}
+                    </datalist>
+                    <table className="w-full border-collapse text-xs">
+                      <thead className="sticky top-0 bg-muted/90 text-[10px] font-bold uppercase">
+                        <tr>
+                          <th className="px-2 py-2 text-center w-8">No</th>
+                          <th className="px-2 py-2 text-left">Tanggal</th>
+                          <th className="px-2 py-2 text-left">Jenis Barang</th>
+                          <th className="px-2 py-2 text-left">No Record</th>
+                          <th className="px-2 py-2 text-left">No Pol</th>
+                          <th className="px-2 py-2 text-right">Netto</th>
+                          <th className="px-2 py-2 text-center w-16">Unit</th>
+                          <th className="px-2 py-2 text-right">Price</th>
+                          <th className="px-2 py-2 text-right">Sub Total</th>
+                          <th className="px-1 py-2 w-8" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {form.weighing_records.map((w, idx) => {
+                          const sub = Math.round(parseNumID(w.netto) * parseNumID(w.price));
+                          return (
+                            <tr key={idx}>
+                              <td className="px-2 py-1 text-center font-mono text-muted-foreground">{idx + 1}</td>
+                              <td className="px-1 py-1">
+                                <Input
+                                  className="h-8 text-xs min-w-[90px]"
+                                  placeholder="12-Nov-26"
+                                  value={w.tanggal}
+                                  onChange={(e) => updateWeighRow(idx, { tanggal: e.target.value })}
+                                />
+                              </td>
+                              <td className="px-1 py-1">
+                                <Input
+                                  className="h-8 text-xs min-w-[100px]"
+                                  placeholder="SPLIT 1 - 2"
+                                  value={w.jenis_barang}
+                                  onChange={(e) => updateWeighRow(idx, { jenis_barang: e.target.value })}
+                                />
+                              </td>
+                              <td className="px-1 py-1">
+                                <Input
+                                  className="h-8 text-xs font-mono min-w-[74px]"
+                                  placeholder="10554"
+                                  value={w.no_record}
+                                  onChange={(e) => updateWeighRow(idx, { no_record: e.target.value })}
+                                />
+                              </td>
+                              <td className="px-1 py-1">
+                                <Input
+                                  list="invoice-plate-list"
+                                  className="h-8 text-xs font-mono uppercase min-w-[92px]"
+                                  placeholder="P 8715 GJ"
+                                  value={w.no_pol}
+                                  onChange={(e) => updateWeighRow(idx, { no_pol: e.target.value })}
+                                />
+                              </td>
+                              <td className="px-1 py-1">
+                                <Input
+                                  className="h-8 text-xs text-right tabular-nums min-w-[68px]"
+                                  placeholder="13,73"
+                                  value={w.netto}
+                                  onChange={(e) => updateWeighRow(idx, { netto: e.target.value })}
+                                />
+                              </td>
+                              <td className="px-1 py-1">
+                                <Input
+                                  className="h-8 text-xs text-center w-14"
+                                  value={w.unit}
+                                  onChange={(e) => updateWeighRow(idx, { unit: e.target.value })}
+                                />
+                              </td>
+                              <td className="px-1 py-1">
+                                <Input
+                                  type="number"
+                                  className="h-8 text-xs text-right tabular-nums min-w-[82px]"
+                                  placeholder="140000"
+                                  value={w.price}
+                                  onChange={(e) => updateWeighRow(idx, { price: e.target.value })}
+                                />
+                              </td>
+                              <td className="px-2 py-1 text-right font-bold tabular-nums whitespace-nowrap">
+                                {formatRupiah(sub)}
+                              </td>
+                              <td className="px-1 py-1 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => removeWeighRow(idx)}
+                                  className="text-destructive hover:opacity-75 p-1"
+                                  title="Hapus baris"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    <div className="flex flex-wrap items-center justify-between border-t bg-muted/40 px-3 py-2 text-xs font-bold tabular-nums">
+                      <span>
+                        Total Penimbangan: {form.weighing_records.length} record &bull; Total Netto:{' '}
+                        <span className="text-primary">{formatNumberID(weighTotalNetto)}</span>
+                      </span>
+                      <span>Total Nilai: {formatRupiah(weighTotalSub)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Totals Row: DP 1, DP 2, Disc/Retur, PPN, Grand Total */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div className="space-y-1.5">
-                <Label>Diskon (Rp)</Label>
+                <Label>DP 1 (Rp)</Label>
                 <Input
                   type="number"
+                  min="0"
+                  className="tabular-nums"
+                  value={form.dp1}
+                  onChange={(e) => setForm({ ...form, dp1: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>DP 2 (Rp)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  className="tabular-nums"
+                  value={form.dp2}
+                  onChange={(e) => setForm({ ...form, dp2: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Disc / Retur (Rp)</Label>
+                <Input
+                  type="number"
+                  min="0"
                   className="tabular-nums"
                   value={form.discount}
                   onChange={(e) => setForm({ ...form, discount: e.target.value })}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>PPN (%)</Label>
+                <Label>PPN (%) Opsional</Label>
                 <Input
                   type="number"
+                  min="0"
                   className="tabular-nums"
                   value={form.tax_percent}
                   onChange={(e) => setForm({ ...form, tax_percent: e.target.value })}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Penandatangan (TTD)</Label>
+                <Label>Grand Total</Label>
+                <div className="flex h-10 items-center rounded-xl border bg-emerald-500/10 px-3 font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  {formatRupiah(computedTotal)}
+                </div>
+              </div>
+            </div>
+
+            {/* Seller, Signer & Greeting */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Pilih Penandatangan (Struktural)</Label>
                 <select
                   className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
                   value={selectedSignerId}
                   onChange={(e) => pickSigner(e.target.value)}
                 >
-                  <option value="">-- Manual --</option>
+                  <option value="">-- Isi Manual --</option>
                   {structuralMembers.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.full_name} ({m.position_title})
@@ -759,11 +1474,30 @@ export default function DocumentsPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label>Total Akhir</Label>
-                <div className="flex h-10 items-center rounded-xl border bg-emerald-500/10 px-3 font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                  {formatRupiah(computedTotal)}
-                </div>
+                <Label>Nama Seller (Data Penimbangan)</Label>
+                <Input
+                  placeholder="Contoh: M. FARIZAL ALI"
+                  value={form.seller_name}
+                  onChange={(e) => setForm({ ...form, seller_name: e.target.value })}
+                />
               </div>
+              <div className="space-y-1.5">
+                <Label>TTD Hormat Kami</Label>
+                <Input
+                  placeholder="Contoh: FARIZAL"
+                  value={form.signed_by}
+                  onChange={(e) => setForm({ ...form, signed_by: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Ucapan / Catatan Invoice</Label>
+              <Input
+                placeholder="TERIMA KASIH semoga tetap menjadi pelanggan kami."
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

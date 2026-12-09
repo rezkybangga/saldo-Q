@@ -202,6 +202,28 @@ func ensureMigrations(s *Store) error {
 	if err := ensureColumn(s, "document_items", "stock_item_id", "BIGINT"); err != nil {
 		return err
 	}
+	if err := ensureColumn(s, "document_items", "item_date", "VARCHAR(60) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "documents", "dp1", "DOUBLE PRECISION NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "documents", "dp2", "DOUBLE PRECISION NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "documents", "purchaser_name", "VARCHAR(191) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(s, "documents", "seller_name", "VARCHAR(191) NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	weighDef := "TEXT NOT NULL DEFAULT '[]'"
+	if s.IsMySQL {
+		weighDef = "MEDIUMTEXT"
+	}
+	if err := ensureColumn(s, "documents", "weighing_records_json", weighDef); err != nil {
+		return err
+	}
 	receiptDef := "TEXT NOT NULL DEFAULT ''"
 	if s.IsMySQL {
 		receiptDef = "MEDIUMTEXT"

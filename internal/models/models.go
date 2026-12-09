@@ -146,6 +146,7 @@ type DocumentItem struct {
 	ID          int64   `json:"id"`
 	DocumentID  int64   `json:"document_id"`
 	StockItemID *int64  `json:"stock_item_id"`
+	ItemDate    string  `json:"item_date"`
 	ItemName    string  `json:"item_name"`
 	Qty         float64 `json:"qty"`
 	Unit        string  `json:"unit"`
@@ -154,31 +155,47 @@ type DocumentItem struct {
 	Description string  `json:"description"`
 }
 
+type WeighingRecord struct {
+	Tanggal     string  `json:"tanggal"`
+	JenisBarang string  `json:"jenis_barang"`
+	NoRecord    string  `json:"no_record"`
+	NoPol       string  `json:"no_pol"`
+	Netto       float64 `json:"netto"`
+	Unit        string  `json:"unit"`
+	Price       float64 `json:"price"`
+	SubTotal    float64 `json:"sub_total"`
+}
+
 type Document struct {
-	ID               int64          `json:"id"`
-	DocType          string         `json:"doc_type"`
-	DocNumber        string         `json:"doc_number"`
-	DocDate          string         `json:"doc_date"`
-	DueDate          string         `json:"due_date"`
-	ContactID        *int64         `json:"contact_id"`
-	RecipientName    string         `json:"recipient_name"`
-	RecipientAddress string         `json:"recipient_address"`
-	RecipientPhone   string         `json:"recipient_phone"`
-	Status           string         `json:"status"`
-	Subtotal         float64        `json:"subtotal"`
-	Discount         float64        `json:"discount"`
-	TaxPercent       float64        `json:"tax_percent"`
-	TaxAmount        float64        `json:"tax_amount"`
-	Total            float64        `json:"total"`
-	PaymentMethod    string         `json:"payment_method"`
-	Purpose          string         `json:"purpose"`
-	Notes            string         `json:"notes"`
-	SignedBy         string         `json:"signed_by"`
-	SignedTitle      string         `json:"signed_title"`
-	AccountingTxID   *int64         `json:"accounting_tx_id"`
-	Items            []DocumentItem `json:"items"`
-	CreatedAt        string         `json:"created_at"`
-	UpdatedAt        string         `json:"updated_at"`
+	ID               int64            `json:"id"`
+	DocType          string           `json:"doc_type"`
+	DocNumber        string           `json:"doc_number"`
+	DocDate          string           `json:"doc_date"`
+	DueDate          string           `json:"due_date"`
+	ContactID        *int64           `json:"contact_id"`
+	RecipientName    string           `json:"recipient_name"`
+	RecipientAddress string           `json:"recipient_address"`
+	RecipientPhone   string           `json:"recipient_phone"`
+	PurchaserName    string           `json:"purchaser_name"`
+	SellerName       string           `json:"seller_name"`
+	Status           string           `json:"status"`
+	Subtotal         float64          `json:"subtotal"`
+	DP1              float64          `json:"dp1"`
+	DP2              float64          `json:"dp2"`
+	Discount         float64          `json:"discount"`
+	TaxPercent       float64          `json:"tax_percent"`
+	TaxAmount        float64          `json:"tax_amount"`
+	Total            float64          `json:"total"`
+	PaymentMethod    string           `json:"payment_method"`
+	Purpose          string           `json:"purpose"`
+	Notes            string           `json:"notes"`
+	SignedBy         string           `json:"signed_by"`
+	SignedTitle      string           `json:"signed_title"`
+	AccountingTxID   *int64           `json:"accounting_tx_id"`
+	Items            []DocumentItem   `json:"items"`
+	WeighingRecords  []WeighingRecord `json:"weighing_records"`
+	CreatedAt        string           `json:"created_at"`
+	UpdatedAt        string           `json:"updated_at"`
 }
 
 type GalleryPhoto struct {
