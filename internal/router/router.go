@@ -65,6 +65,7 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	// Contacts & Dynamic Categories
 	api.HandleFunc("GET /api/contact-categories", app.ListContactCategories)
 	api.HandleFunc("POST /api/contact-categories", app.CreateContactCategory)
+	api.HandleFunc("PUT /api/contact-categories/{id}", app.UpdateContactCategory)
 	api.HandleFunc("DELETE /api/contact-categories/{id}", app.DeleteContactCategory)
 	api.HandleFunc("GET /api/contacts", app.ListContacts)
 	api.HandleFunc("POST /api/contacts", app.CreateContact)

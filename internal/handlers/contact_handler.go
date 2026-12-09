@@ -73,6 +73,52 @@ func (a *App) CreateContactCategory(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *App) UpdateContactCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := parsePathID(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var req struct {
+		Name  string `json:"name"`
+		Color string `json:"color"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "Format data kategori tidak valid")
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.Color = strings.TrimSpace(req.Color)
+	if req.Name == "" {
+		writeError(w, http.StatusBadRequest, "Nama kategori wajib diisi")
+		return
+	}
+	if req.Color == "" {
+		req.Color = "building"
+	}
+
+	var existsID int64
+	if err := a.DB.QueryRow(a.q(`SELECT id FROM contact_categories WHERE id = ?`), id).Scan(&existsID); err != nil {
+		writeError(w, http.StatusNotFound, "Kategori tidak ditemukan")
+		return
+	}
+
+	if _, err := a.DB.Exec(
+		a.q(`UPDATE contact_categories SET name = ?, color = ? WHERE id = ?`),
+		req.Name, req.Color, id,
+	); err != nil {
+		writeError(w, http.StatusConflict, "Kategori '"+req.Name+"' sudah digunakan")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, "Kategori '"+req.Name+"' berhasil diperbarui!", models.ContactCategory{
+		ID:    id,
+		Name:  req.Name,
+		Color: req.Color,
+	})
+}
+
 func (a *App) DeleteContactCategory(w http.ResponseWriter, r *http.Request) {
 	id, err := parsePathID(r)
 	if err != nil {

@@ -40,6 +40,21 @@ const CATEGORY_ICONS = [
   { key: 'user', label: 'Perorangan', icon: UserRound },
 ];
 
+function resolveCategoryIconKey(marker, name = '') {
+  const byKey = CATEGORY_ICONS.find((item) => item.key === marker);
+  if (byKey) return byKey.key;
+
+  const lower = String(name || '').toLowerCase();
+  if (/vendor|supplier|mitra/.test(lower)) return 'briefcase';
+  if (/instansi|dinas|pemerintah|pupr/.test(lower)) return 'landmark';
+  if (/proyek|kontraktor|konstruksi/.test(lower)) return 'hard-hat';
+  if (/pabrik|amp|batching|mix/.test(lower)) return 'factory';
+  if (/ekspedisi|armada|truk|logistik/.test(lower)) return 'truck';
+  if (/toko|bangunan|retail/.test(lower)) return 'store';
+  if (/perorangan|pribadi|individu/.test(lower)) return 'user';
+  return 'building';
+}
+
 function getCategoryIconComponent(marker, name = '') {
   const byKey = CATEGORY_ICONS.find((item) => item.key === marker);
   if (byKey) return byKey.icon;
@@ -66,6 +81,7 @@ export default function ContactsPage() {
   const [showContactModal, setShowContactModal] = useState(false);
   const [showCatModal, setShowCatModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [editingCatId, setEditingCatId] = useState(null);
   const [catForm, setCatForm] = useState({ name: '', color: 'building' });
 
   const [form, setForm] = useState({
@@ -286,15 +302,38 @@ export default function ContactsPage() {
     }
   };
 
+  const startEditCategory = (cat) => {
+    setEditingCatId(cat.id);
+    setCatForm({
+      name: cat.name || '',
+      color: resolveCategoryIconKey(cat.color, cat.name),
+    });
+  };
+
+  const cancelEditCategory = () => {
+    setEditingCatId(null);
+    setCatForm({ name: '', color: 'building' });
+  };
+
   const saveCategory = async (e) => {
     e.preventDefault();
     try {
-      await apiFetch('/api/contact-categories', {
-        method: 'POST',
-        body: catForm,
-        notifySuccess: true,
-        successTitle: 'Kategori Ditambahkan',
-      });
+      if (editingCatId) {
+        await apiFetch(`/api/contact-categories/${editingCatId}`, {
+          method: 'PUT',
+          body: catForm,
+          notifySuccess: true,
+          successTitle: 'Kategori Diperbarui',
+        });
+      } else {
+        await apiFetch('/api/contact-categories', {
+          method: 'POST',
+          body: catForm,
+          notifySuccess: true,
+          successTitle: 'Kategori Ditambahkan',
+        });
+      }
+      setEditingCatId(null);
       setCatForm({ name: '', color: 'building' });
       await loadAll();
     } catch {
@@ -320,6 +359,9 @@ export default function ContactsPage() {
       });
       if (String(filterCatId) === String(cat.id)) {
         setFilterCatId('');
+      }
+      if (editingCatId === cat.id) {
+        cancelEditCategory();
       }
       await loadAll();
     } catch {
@@ -542,12 +584,20 @@ export default function ContactsPage() {
       </Dialog>
 
       {/* Categories Modal */}
-      <Dialog open={showCatModal} onOpenChange={setShowCatModal}>
+      <Dialog
+        open={showCatModal}
+        onOpenChange={(open) => {
+          setShowCatModal(open);
+          if (!open) cancelEditCategory();
+        }}
+      >
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Kelola Kategori Customer</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{editingCatId ? 'Edit Kategori Customer' : 'Kelola Kategori Customer'}</DialogTitle>
+          </DialogHeader>
           <form onSubmit={saveCategory} className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Nama Kategori Baru</Label>
+              <Label>{editingCatId ? 'Ubah Nama Kategori' : 'Nama Kategori Baru'}</Label>
               <Input
                 placeholder="Contoh: Kontraktor / Proyek"
                 value={catForm.name}
@@ -579,10 +629,26 @@ export default function ContactsPage() {
                 })}
               </div>
             </div>
-            <Button type="submit" className="w-full">
-              <Plus className="h-4 w-4" />
-              Tambah Kategori
-            </Button>
+            <div className="flex gap-2">
+              {editingCatId && (
+                <Button type="button" variant="outline" className="flex-1" onClick={cancelEditCategory}>
+                  Batal Edit
+                </Button>
+              )}
+              <Button type="submit" className="flex-1">
+                {editingCatId ? (
+                  <>
+                    <Edit3 className="h-4 w-4" />
+                    Simpan Perubahan
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4" />
+                    Tambah Kategori
+                  </>
+                )}
+              </Button>
+            </div>
           </form>
           <div className="space-y-2 pt-2 max-h-64 overflow-y-auto">
             {categories.length === 0 ? (
@@ -593,8 +659,14 @@ export default function ContactsPage() {
               categories.map((cat) => {
                 const used = Number(cat.usage_count || 0);
                 const CatIcon = getCategoryIconComponent(cat.color, cat.name);
+                const isEditingThis = editingCatId === cat.id;
                 return (
-                  <div key={cat.id} className="flex items-center justify-between rounded-xl border p-2.5 text-sm">
+                  <div
+                    key={cat.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 text-sm transition ${
+                      isEditingThis ? 'border-primary bg-primary/5' : ''
+                    }`}
+                  >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-foreground/80">
                         <CatIcon className="h-4 w-4" />
@@ -606,22 +678,38 @@ export default function ContactsPage() {
                         </div>
                       </div>
                     </div>
-                    {used > 0 ? (
-                      <Badge variant="secondary" title="Pindahkan atau hapus data customer terlebih dahulu untuk menghapus kategori ini">
-                        Dipakai ({used})
-                      </Badge>
-                    ) : (
+                    <div className="flex items-center gap-1 shrink-0">
                       <Button
                         type="button"
                         size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:bg-destructive/10"
-                        onClick={() => deleteCategory(cat)}
+                        variant={isEditingThis ? 'default' : 'ghost'}
+                        className="h-8 px-2.5 text-xs"
+                        onClick={() => startEditCategory(cat)}
+                        title="Edit nama atau ikon kategori"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Hapus
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit
                       </Button>
-                    )}
+                      {used > 0 ? (
+                        <Badge
+                          variant="secondary"
+                          title="Pindahkan atau hapus data customer terlebih dahulu untuk menghapus kategori ini"
+                        >
+                          Dipakai ({used})
+                        </Badge>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 px-2.5 text-xs text-destructive hover:bg-destructive/10"
+                          onClick={() => deleteCategory(cat)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Hapus
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 );
               })
