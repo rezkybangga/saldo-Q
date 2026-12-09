@@ -300,3 +300,27 @@ type DispatchLog struct {
 	Notes       string `json:"notes"`
 	CreatedAt   string `json:"created_at"`
 }
+
+type DeliveryRecord struct {
+	ID           int64   `json:"id"`
+	RowNo        int     `json:"row_no"`
+	DeliveryDate string  `json:"delivery_date"`
+	Description  string  `json:"description"`
+	PlateNumber  string  `json:"plate_number"`
+	Unit         string  `json:"unit"`
+	AbuBatuQty   float64 `json:"abu_batu_qty"`
+	AbuBatuPrice float64 `json:"abu_batu_price"`
+	AbuBatuTotal float64 `json:"abu_batu_total"`
+	MediumQty    float64 `json:"medium_qty"`
+	MediumPrice  float64 `json:"medium_price"`
+	MediumTotal  float64 `json:"medium_total"`
+	Split12Qty   float64 `json:"split12_qty"`
+	Split12Price float64 `json:"split12_price"`
+	Split12Total float64 `json:"split12_total"`
+	Split11Qty   float64 `json:"split11_qty"`
+	Split11Price float64 `json:"split11_price"`
+	Split11Total float64 `json:"split11_total"`
+	GrandTotal   float64 `json:"grand_total"`
+	Notes        string  `json:"notes"`
+	CreatedAt    string  `json:"created_at"`
+}

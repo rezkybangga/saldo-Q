@@ -305,6 +305,31 @@ CREATE TABLE IF NOT EXISTS dispatch_logs (
     FOREIGN KEY (driver_id) REFERENCES structural_members(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS delivery_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    delivery_date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    plate_number TEXT NOT NULL DEFAULT '',
+    unit TEXT NOT NULL DEFAULT 'TON',
+    abu_batu_qty REAL NOT NULL DEFAULT 0,
+    abu_batu_price REAL NOT NULL DEFAULT 0,
+    abu_batu_total REAL NOT NULL DEFAULT 0,
+    medium_qty REAL NOT NULL DEFAULT 0,
+    medium_price REAL NOT NULL DEFAULT 0,
+    medium_total REAL NOT NULL DEFAULT 0,
+    split12_qty REAL NOT NULL DEFAULT 0,
+    split12_price REAL NOT NULL DEFAULT 0,
+    split12_total REAL NOT NULL DEFAULT 0,
+    split11_qty REAL NOT NULL DEFAULT 0,
+    split11_price REAL NOT NULL DEFAULT 0,
+    split11_total REAL NOT NULL DEFAULT 0,
+    grand_total REAL NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by INTEGER,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_contacts_category ON contacts(category_id);
 CREATE INDEX IF NOT EXISTS idx_tx_date ON accounting_transactions(tx_date);
 CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(doc_type);
@@ -313,3 +338,4 @@ CREATE INDEX IF NOT EXISTS idx_gallery_date ON gallery_photos(work_date);
 CREATE INDEX IF NOT EXISTS idx_assets_category ON company_assets(category);
 CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(stock_item_id);
 CREATE INDEX IF NOT EXISTS idx_dispatch_logs_status ON dispatch_logs(status);
+CREATE INDEX IF NOT EXISTS idx_delivery_records_date ON delivery_records(delivery_date);

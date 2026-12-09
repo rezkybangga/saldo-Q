@@ -29,8 +29,8 @@ var initMySQL string
 //go:embed seed_agustus_2026.json
 var seedAugust2026JSON []byte
 
-const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat","assets","stock","fleet"]`
-const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","assets","stock","fleet","structural","users","settings"]`
+const DefaultPegawaiMenus = `["dashboard","contacts","documents","gallery","esurat","assets","stock","fleet","deliveries"]`
+const AllMenusJSON = `["dashboard","accounting","contacts","documents","gallery","esurat","assets","stock","fleet","deliveries","structural","users","settings"]`
 
 type Store struct {
 	Conn       *sql.DB

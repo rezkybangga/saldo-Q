@@ -137,6 +137,13 @@ func NewAppHandler() (http.Handler, *db.Store, error) {
 	api.HandleFunc("POST /api/fleet/vehicles/{id}/status", app.UpdateVehicleFleetStatus)
 	api.HandleFunc("POST /api/fleet/drivers/{id}/status", app.UpdateDriverDutyStatus)
 
+	// Catatan Data Pengiriman Material
+	api.HandleFunc("GET /api/deliveries", app.ListDeliveries)
+	api.HandleFunc("POST /api/deliveries", app.CreateDelivery)
+	api.HandleFunc("POST /api/deliveries/import", app.ImportDeliveries)
+	api.HandleFunc("PUT /api/deliveries/{id}", app.UpdateDelivery)
+	api.HandleFunc("DELETE /api/deliveries/{id}", app.DeleteDelivery)
+
 	mux.Handle("/api/", auth.RequireAuth(cfg.SessionSecret, api))
 
 	if !cfg.IsVercel {

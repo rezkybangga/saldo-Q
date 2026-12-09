@@ -310,3 +310,29 @@ CREATE TABLE IF NOT EXISTS dispatch_logs (
     FOREIGN KEY (asset_id) REFERENCES company_assets(id) ON DELETE CASCADE,
     FOREIGN KEY (driver_id) REFERENCES structural_members(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS delivery_records (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    delivery_date VARCHAR(20) NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    plate_number VARCHAR(60) NOT NULL DEFAULT '',
+    unit VARCHAR(30) NOT NULL DEFAULT 'TON',
+    abu_batu_qty DOUBLE NOT NULL DEFAULT 0,
+    abu_batu_price DOUBLE NOT NULL DEFAULT 0,
+    abu_batu_total DOUBLE NOT NULL DEFAULT 0,
+    medium_qty DOUBLE NOT NULL DEFAULT 0,
+    medium_price DOUBLE NOT NULL DEFAULT 0,
+    medium_total DOUBLE NOT NULL DEFAULT 0,
+    split12_qty DOUBLE NOT NULL DEFAULT 0,
+    split12_price DOUBLE NOT NULL DEFAULT 0,
+    split12_total DOUBLE NOT NULL DEFAULT 0,
+    split11_qty DOUBLE NOT NULL DEFAULT 0,
+    split11_price DOUBLE NOT NULL DEFAULT 0,
+    split11_total DOUBLE NOT NULL DEFAULT 0,
+    grand_total DOUBLE NOT NULL DEFAULT 0,
+    notes VARCHAR(500) NOT NULL DEFAULT '',
+    created_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_delivery_records_date (delivery_date),
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);

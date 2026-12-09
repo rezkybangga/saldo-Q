@@ -288,6 +288,30 @@ CREATE TABLE IF NOT EXISTS dispatch_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS delivery_records (
+    id BIGSERIAL PRIMARY KEY,
+    delivery_date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    plate_number TEXT NOT NULL DEFAULT '',
+    unit TEXT NOT NULL DEFAULT 'TON',
+    abu_batu_qty DOUBLE PRECISION NOT NULL DEFAULT 0,
+    abu_batu_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+    abu_batu_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+    medium_qty DOUBLE PRECISION NOT NULL DEFAULT 0,
+    medium_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+    medium_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+    split12_qty DOUBLE PRECISION NOT NULL DEFAULT 0,
+    split12_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+    split12_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+    split11_qty DOUBLE PRECISION NOT NULL DEFAULT 0,
+    split11_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+    split11_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+    grand_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_contacts_category ON contacts(category_id);
 CREATE INDEX IF NOT EXISTS idx_tx_date ON accounting_transactions(tx_date);
 CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(doc_type);
@@ -296,3 +320,4 @@ CREATE INDEX IF NOT EXISTS idx_gallery_date ON gallery_photos(work_date);
 CREATE INDEX IF NOT EXISTS idx_assets_category ON company_assets(category);
 CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(stock_item_id);
 CREATE INDEX IF NOT EXISTS idx_dispatch_logs_status ON dispatch_logs(status);
+CREATE INDEX IF NOT EXISTS idx_delivery_records_date ON delivery_records(delivery_date);

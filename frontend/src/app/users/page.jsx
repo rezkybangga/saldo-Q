@@ -19,6 +19,7 @@ const MENU_OPTIONS = [
   { id: 'accounting', label: 'Akuntansi & Buku Kas' },
   { id: 'stock', label: 'Stok Barang & Timbangan' },
   { id: 'fleet', label: 'Armada Truk & Driver' },
+  { id: 'deliveries', label: 'Data Pengiriman Material' },
   { id: 'contacts', label: 'Relasi & Maps' },
   { id: 'documents', label: 'Nota, Invoice & Kwitansi' },
   { id: 'gallery', label: 'Gallery Pengerjaan' },
@@ -50,7 +51,7 @@ export default function UsersPage() {
     email: '',
     role: 'pegawai',
     status: 'ACTIVE',
-    allowed_menus: ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets', 'stock', 'fleet'],
+    allowed_menus: ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets', 'stock', 'fleet', 'deliveries'],
   });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
@@ -80,7 +81,7 @@ export default function UsersPage() {
       email: '',
       role: 'pegawai',
       status: 'ACTIVE',
-      allowed_menus: ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets', 'stock', 'fleet'],
+      allowed_menus: ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets', 'stock', 'fleet', 'deliveries'],
     });
     setAvatarFile(null);
     setAvatarPreview('');
@@ -136,7 +137,7 @@ export default function UsersPage() {
     } else if (preset === 'pegawai') {
       setForm((prev) => ({
         ...prev,
-        allowed_menus: ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets', 'stock', 'fleet'],
+        allowed_menus: ['dashboard', 'contacts', 'documents', 'gallery', 'esurat', 'assets', 'stock', 'fleet', 'deliveries'],
       }));
     } else {
       setForm((prev) => ({ ...prev, allowed_menus: [] }));
