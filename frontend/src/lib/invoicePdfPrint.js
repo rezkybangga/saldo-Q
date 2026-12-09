@@ -104,7 +104,7 @@ export function printInvoicePDF(doc, companySettings = {}) {
       return `
         <tr>
           <td class="c num muted">${idx + 1}</td>
-          <td class="c num nowrap">${escHtml(r.tanggal || '-')}</td>
+          <td class="c num nowrap">${escHtml(fmtShortDate(r.tanggal))}</td>
           <td class="bold">${escHtml(r.jenis_barang || '-')}</td>
           <td class="c mono nowrap">${escHtml(r.no_record || '-')}</td>
           <td class="c mono bold nowrap">${escHtml(r.no_pol || '-')}</td>

@@ -38,12 +38,117 @@ function parseNumID(val) {
   return Number.isFinite(n) ? n : 0;
 }
 
+const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const MONTH_NAME_MAP = {
+  jan: '01', januari: '01', january: '01',
+  feb: '02', februari: '02', february: '02',
+  mar: '03', maret: '03', march: '03',
+  apr: '04', april: '04',
+  mei: '05', may: '05',
+  jun: '06', juni: '06', june: '06',
+  jul: '07', juli: '07', july: '07',
+  agu: '08', ags: '08', agustus: '08', aug: '08', august: '08',
+  sep: '09', sept: '09', september: '09',
+  okt: '10', oktober: '10', oct: '10', october: '10',
+  nov: '11', november: '11',
+  des: '12', desember: '12', dec: '12', december: '12',
+};
+
+function toISODate(val) {
+  if (!val) return '';
+  const s = String(val).trim();
+  const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+  }
+  const dmyText = s.match(/^(\d{1,2})[\s\-\/]+([a-zA-Z]+)[\s\-\/]+(\d{2,4})$/);
+  if (dmyText) {
+    const dd = dmyText[1].padStart(2, '0');
+    const mm = MONTH_NAME_MAP[dmyText[2].toLowerCase()];
+    if (mm) {
+      const yr = dmyText[3].length === 2 ? `20${dmyText[3]}` : dmyText[3];
+      return `${yr}-${mm}-${dd}`;
+    }
+  }
+  const dmyNum = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (dmyNum) {
+    const dd = dmyNum[1].padStart(2, '0');
+    const mm = dmyNum[2].padStart(2, '0');
+    const yr = dmyNum[3].length === 2 ? `20${dmyNum[3]}` : dmyNum[3];
+    return `${yr}-${mm}-${dd}`;
+  }
+  return '';
+}
+
 function fmtShortDate(iso) {
   if (!iso) return '-';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const normalized = toISODate(iso);
+  if (!normalized) return iso;
+  const m = normalized.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return iso;
-  return `${m[3]}-${months[Number(m[2]) - 1] || m[2]}-${m[1].slice(-2)}`;
+  return `${m[3]}-${MONTHS_ID[Number(m[2]) - 1] || m[2]}-${m[1].slice(-2)}`;
+}
+
+function formatItemPeriod(startISO, endISO) {
+  const s = toISODate(startISO);
+  const e = toISODate(endISO);
+  if (!s && !e) return '';
+  const fmtOne = (iso) => {
+    const [, y, m, d] = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return `${Number(d)} ${MONTHS_ID[Number(m) - 1] || m} ${y.slice(-2)}`;
+  };
+  if (s && (!e || s === e)) return fmtOne(s);
+  if (!s && e) return fmtOne(e);
+  const [, sy, sm, sd] = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const [, ey, em, ed] = e.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const sMon = MONTHS_ID[Number(sm) - 1] || sm;
+  const eMon = MONTHS_ID[Number(em) - 1] || em;
+  if (sy === ey && sm === em) {
+    return `${Number(sd)} - ${Number(ed)} ${eMon} ${ey.slice(-2)}`;
+  }
+  if (sy === ey) {
+    return `${Number(sd)} ${sMon} - ${Number(ed)} ${eMon} ${ey.slice(-2)}`;
+  }
+  return `${Number(sd)} ${sMon} ${sy.slice(-2)} - ${Number(ed)} ${eMon} ${ey.slice(-2)}`;
+}
+
+function parseItemPeriodToRange(periodStr) {
+  const raw = String(periodStr || '').trim();
+  if (!raw) return { start: '', end: '' };
+  const single = toISODate(raw);
+  if (single) return { start: single, end: '' };
+
+  const rangeParts = raw.split(/\s*(?:s\/d|sd|to|–|—|\s-\s)\s*/i).map((p) => p.trim()).filter(Boolean);
+  if (rangeParts.length === 2) {
+    const endIso = toISODate(rangeParts[1]);
+    let startIso = toISODate(rangeParts[0]);
+    if (!startIso && endIso) {
+      const endMatch = endIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const leftDayMonth = rangeParts[0].match(/^(\d{1,2})\s+([a-zA-Z]+)$/);
+      const leftDayOnly = rangeParts[0].match(/^(\d{1,2})$/);
+      if (leftDayMonth && endMatch) {
+        const mm = MONTH_NAME_MAP[leftDayMonth[2].toLowerCase()];
+        if (mm) startIso = `${endMatch[1]}-${mm}-${leftDayMonth[1].padStart(2, '0')}`;
+      } else if (leftDayOnly && endMatch) {
+        startIso = `${endMatch[1]}-${endMatch[2]}-${leftDayOnly[1].padStart(2, '0')}`;
+      }
+    }
+    return { start: startIso || '', end: endIso || '' };
+  }
+  return { start: '', end: '' };
+}
+
+function findDefaultDirector(members) {
+  if (!Array.isArray(members) || members.length === 0) return null;
+  return (
+    members.find(
+      (m) =>
+        Number(m.hierarchy_level) === 1 ||
+        String(m.position_type || '').toUpperCase() === 'DIREKTUR' ||
+        /direktur/i.test(m.position_title || '')
+    ) || members[0]
+  );
 }
 
 function parseWeighingPaste(text) {
@@ -62,7 +167,7 @@ function parseWeighingPaste(text) {
     const hasNoCol = /^\d+$/.test(cols[0]) && cols.length >= 7;
     const offset = hasNoCol ? 1 : 0;
 
-    const tanggal = cols[offset] || '';
+    const tanggal = toISODate(cols[offset]) || todayISO();
     const jenis_barang = cols[offset + 1] || '';
     const no_record = cols[offset + 2] || '';
     const no_pol = (cols[offset + 3] || '').toUpperCase();
@@ -106,20 +211,19 @@ export default function DocumentsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
-  const [selectedSignerId, setSelectedSignerId] = useState('');
   const [showPasteWeighing, setShowPasteWeighing] = useState(false);
   const [pasteWeighText, setPasteWeighText] = useState('');
 
   const createEmptyForm = useCallback(
     (type = 'INVOICE', presetStock = null) => {
-      const defSigner =
-        structuralMembers.find((m) => m.position_type === 'DIREKTUR') || structuralMembers[0] || null;
-      const signerName = defSigner ? defSigner.full_name : companySettings.leader_name || 'Administrator';
-      const signerTitle = defSigner ? defSigner.position_title : companySettings.leader_title || 'Direktur';
+      const defDirector = findDefaultDirector(structuralMembers);
+      const signerName = defDirector ? defDirector.full_name : companySettings.leader_name || 'Administrator';
+      const signerTitle = defDirector ? defDirector.position_title : companySettings.leader_title || 'Direktur';
+      const today = todayISO();
       return {
         doc_type: type,
         doc_number: '',
-        doc_date: todayISO(),
+        doc_date: today,
         due_date: '',
         contact_id: '',
         recipient_name: '',
@@ -142,7 +246,9 @@ export default function DocumentsPage() {
           ? [
               {
                 stock_item_id: String(presetStock.id),
-                item_date: fmtShortDate(todayISO()),
+                item_date_start: today,
+                item_date_end: '',
+                item_date: formatItemPeriod(today, ''),
                 item_name: presetStock.name,
                 qty: 1,
                 unit: presetStock.unit_name || 'Ton',
@@ -153,7 +259,9 @@ export default function DocumentsPage() {
           : [
               {
                 stock_item_id: '',
-                item_date: '',
+                item_date_start: today,
+                item_date_end: '',
+                item_date: formatItemPeriod(today, ''),
                 item_name: '',
                 qty: '',
                 unit: 'Ton',
@@ -212,8 +320,6 @@ export default function DocumentsPage() {
     setEditingId(null);
     setShowPasteWeighing(false);
     setPasteWeighText('');
-    const def = structuralMembers.find((m) => m.position_type === 'DIREKTUR') || structuralMembers[0];
-    setSelectedSignerId(def ? String(def.id) : '');
     setForm(createEmptyForm(type));
     setShowForm(true);
   };
@@ -222,8 +328,8 @@ export default function DocumentsPage() {
     setEditingId(doc.id);
     setShowPasteWeighing(false);
     setPasteWeighText('');
-    const matchedSigner = structuralMembers.find((m) => m.full_name === doc.signed_by);
-    setSelectedSignerId(matchedSigner ? String(matchedSigner.id) : '');
+    const defDirector = findDefaultDirector(structuralMembers);
+    const matchedSigner = structuralMembers.find((m) => m.full_name === doc.signed_by) || defDirector;
     setForm({
       doc_type: doc.doc_type,
       doc_number: doc.doc_number,
@@ -234,7 +340,7 @@ export default function DocumentsPage() {
       recipient_address: doc.recipient_address || '',
       recipient_phone: doc.recipient_phone || '',
       purchaser_name: doc.purchaser_name || '',
-      seller_name: doc.seller_name || doc.signed_by || companySettings.leader_name || '',
+      seller_name: doc.seller_name || doc.signed_by || defDirector?.full_name || companySettings.leader_name || '',
       status: doc.status,
       subtotal: doc.subtotal,
       dp1: doc.dp1 || 0,
@@ -244,21 +350,28 @@ export default function DocumentsPage() {
       payment_method: doc.payment_method || 'Transfer Bank',
       purpose: doc.purpose || '',
       notes: doc.notes || '',
-      signed_by: doc.signed_by || '',
+      signed_by: doc.signed_by || defDirector?.full_name || '',
       signed_title: doc.signed_title || matchedSigner?.position_title || companySettings.leader_title || 'Direktur',
       items:
         doc.items && doc.items.length
-          ? doc.items.map((it) => ({
-              ...it,
-              item_date: it.item_date || '',
-              qty: it.qty ? String(it.qty) : '',
-              unit_price: it.unit_price ? String(it.unit_price) : '',
-              stock_item_id: it.stock_item_id ? String(it.stock_item_id) : '',
-            }))
+          ? doc.items.map((it) => {
+              const range = parseItemPeriodToRange(it.item_date);
+              return {
+                ...it,
+                item_date_start: range.start,
+                item_date_end: range.end,
+                item_date: it.item_date || formatItemPeriod(range.start, range.end),
+                qty: it.qty ? String(it.qty) : '',
+                unit_price: it.unit_price ? String(it.unit_price) : '',
+                stock_item_id: it.stock_item_id ? String(it.stock_item_id) : '',
+              };
+            })
           : [
               {
                 stock_item_id: '',
-                item_date: '',
+                item_date_start: doc.doc_date || todayISO(),
+                item_date_end: '',
+                item_date: formatItemPeriod(doc.doc_date || todayISO(), ''),
                 item_name: '',
                 qty: '',
                 unit: 'Ton',
@@ -267,7 +380,7 @@ export default function DocumentsPage() {
               },
             ],
       weighing_records: (doc.weighing_records || []).map((w) => ({
-        tanggal: w.tanggal || '',
+        tanggal: toISODate(w.tanggal) || doc.doc_date || todayISO(),
         jenis_barang: w.jenis_barang || '',
         no_record: w.no_record || '',
         no_pol: w.no_pol || '',
@@ -291,23 +404,26 @@ export default function DocumentsPage() {
     }));
   };
 
-  const pickSigner = (sid) => {
-    setSelectedSignerId(sid);
-    const m = structuralMembers.find((x) => String(x.id) === String(sid));
-    if (m) {
-      setForm((prev) => ({
-        ...prev,
-        signed_by: m.full_name,
-        signed_title: m.position_title,
-        seller_name: prev.seller_name || m.full_name,
-      }));
-    }
+  const handleSelectSignedBy = (fullName) => {
+    const m = structuralMembers.find((x) => x.full_name === fullName);
+    setForm((prev) => ({
+      ...prev,
+      signed_by: fullName,
+      signed_title: m ? m.position_title : prev.signed_title || companySettings.leader_title || 'Direktur',
+    }));
   };
 
   const updateItem = (idx, patch) => {
     setForm((prev) => ({
       ...prev,
-      items: prev.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+      items: prev.items.map((it, i) => {
+        if (i !== idx) return it;
+        const next = { ...it, ...patch };
+        if ('item_date_start' in patch || 'item_date_end' in patch) {
+          next.item_date = formatItemPeriod(next.item_date_start, next.item_date_end);
+        }
+        return next;
+      }),
     }));
   };
 
@@ -326,13 +442,26 @@ export default function DocumentsPage() {
   };
 
   const addItem = () => {
-    setForm((prev) => ({
-      ...prev,
-      items: [
-        ...prev.items,
-        { stock_item_id: '', item_date: '', item_name: '', qty: '', unit: 'Ton', unit_price: '', description: '' },
-      ],
-    }));
+    setForm((prev) => {
+      const defDate = prev.doc_date || todayISO();
+      return {
+        ...prev,
+        items: [
+          ...prev.items,
+          {
+            stock_item_id: '',
+            item_date_start: defDate,
+            item_date_end: '',
+            item_date: formatItemPeriod(defDate, ''),
+            item_name: '',
+            qty: '',
+            unit: 'Ton',
+            unit_price: '',
+            description: '',
+          },
+        ],
+      };
+    });
   };
 
   const removeItem = (idx) => {
@@ -350,7 +479,7 @@ export default function DocumentsPage() {
         weighing_records: [
           ...prev.weighing_records,
           {
-            tanggal: last?.tanggal || fmtShortDate(prev.doc_date || todayISO()),
+            tanggal: toISODate(last?.tanggal) || prev.doc_date || todayISO(),
             jenis_barang: last?.jenis_barang || firstItem?.item_name || '',
             no_record: '',
             no_pol: last?.no_pol || '',
@@ -411,16 +540,13 @@ export default function DocumentsPage() {
           unit,
           price,
           totalQty: 0,
-          firstDate: w.tanggal || '',
-          lastDate: w.tanggal || '',
+          dates: [],
         });
       }
       const g = groups.get(key);
       g.totalQty += netto;
-      if (w.tanggal) {
-        if (!g.firstDate) g.firstDate = w.tanggal;
-        g.lastDate = w.tanggal;
-      }
+      const iso = toISODate(w.tanggal);
+      if (iso) g.dates.push(iso);
     }
 
     if (groups.size === 0) {
@@ -428,18 +554,23 @@ export default function DocumentsPage() {
       return;
     }
 
-    const nextItems = Array.from(groups.values()).map((g) => ({
-      stock_item_id: '',
-      item_date:
-        g.firstDate && g.lastDate && g.firstDate !== g.lastDate
-          ? `${g.firstDate} - ${g.lastDate}`
-          : g.firstDate || '',
-      item_name: g.name,
-      qty: String(Number(g.totalQty.toFixed(2))),
-      unit: g.unit,
-      unit_price: g.price ? String(g.price) : '',
-      description: '',
-    }));
+    const nextItems = Array.from(groups.values()).map((g) => {
+      const sorted = [...g.dates].sort();
+      const firstDate = sorted[0] || '';
+      const lastDate = sorted.length > 1 ? sorted[sorted.length - 1] : '';
+      const endDate = lastDate && lastDate !== firstDate ? lastDate : '';
+      return {
+        stock_item_id: '',
+        item_date_start: firstDate,
+        item_date_end: endDate,
+        item_date: formatItemPeriod(firstDate, endDate),
+        item_name: g.name,
+        qty: String(Number(g.totalQty.toFixed(2))),
+        unit: g.unit,
+        unit_price: g.price ? String(g.price) : '',
+        description: '',
+      };
+    });
 
     setForm((prev) => ({ ...prev, items: nextItems }));
     notifyAlert(
@@ -510,7 +641,7 @@ export default function DocumentsPage() {
 
     const payload = {
       ...form,
-      doc_number: (form.doc_number || '').trim(),
+      doc_number: editingId ? (form.doc_number || '').trim() : '',
       contact_id: form.contact_id ? Number(form.contact_id) : null,
       subtotal: computedSubtotal,
       dp1: Number(form.dp1 || 0),
@@ -960,7 +1091,9 @@ export default function DocumentsPage() {
                         {previewDoc.weighing_records.map((w, idx) => (
                           <tr key={idx} className="even:bg-slate-50">
                             <td className="px-2 py-1.5 text-center text-slate-500 tabular-nums">{idx + 1}</td>
-                            <td className="px-2 py-1.5 text-center tabular-nums whitespace-nowrap">{w.tanggal}</td>
+                            <td className="px-2 py-1.5 text-center tabular-nums whitespace-nowrap">
+                              {fmtShortDate(w.tanggal)}
+                            </td>
                             <td className="px-2 py-1.5 font-semibold">{w.jenis_barang}</td>
                             <td className="px-2 py-1.5 text-center font-mono">{w.no_record}</td>
                             <td className="px-2 py-1.5 text-center font-mono font-bold whitespace-nowrap">{w.no_pol}</td>
@@ -1012,12 +1145,12 @@ export default function DocumentsPage() {
             {/* Row 1: Doc Number, Date, Due Date, Contact */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
-                <Label>No. {form.doc_type} (Opsional)</Label>
+                <Label>No. {form.doc_type} (Otomatis)</Label>
                 <Input
-                  placeholder="Contoh: IN-DBM/15/2026"
-                  className="font-mono"
-                  value={form.doc_number}
-                  onChange={(e) => setForm({ ...form, doc_number: e.target.value })}
+                  readOnly
+                  disabled
+                  className="font-mono bg-muted/60 text-muted-foreground cursor-not-allowed"
+                  value={editingId ? form.doc_number : 'Otomatis dibuat sistem'}
                 />
               </div>
               <div className="space-y-1.5">
@@ -1135,86 +1268,105 @@ export default function DocumentsPage() {
                 {form.items.map((it, idx) => {
                   const rowSub = Math.round(parseNumID(it.qty) * parseNumID(it.unit_price));
                   return (
-                    <div
-                      key={idx}
-                      className="grid grid-cols-1 gap-2 rounded-xl border bg-card p-3 sm:grid-cols-12 items-end"
-                    >
-                      <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-[10px]">Tgl / Periode</Label>
-                        <Input
-                          className="h-9 text-xs"
-                          placeholder="12 nov - 3 des 26"
-                          value={it.item_date || ''}
-                          onChange={(e) => updateItem(idx, { item_date: e.target.value })}
-                        />
+                    <div key={idx} className="rounded-xl border bg-card p-3 space-y-2.5">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-end">
+                        <div className="sm:col-span-3 space-y-1">
+                          <Label className="text-[10px]">Periode Mulai</Label>
+                          <Input
+                            type="date"
+                            className="h-9 text-xs"
+                            value={it.item_date_start || ''}
+                            onChange={(e) => updateItem(idx, { item_date_start: e.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-3 space-y-1">
+                          <Label className="text-[10px]">Periode Sampai (Opsional)</Label>
+                          <Input
+                            type="date"
+                            className="h-9 text-xs"
+                            min={it.item_date_start || undefined}
+                            value={it.item_date_end || ''}
+                            onChange={(e) => updateItem(idx, { item_date_end: e.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-5 space-y-1">
+                          <Label className="text-[10px]">Ambil dari Stok (Opsional)</Label>
+                          <select
+                            className="flex h-9 w-full rounded-lg border border-input bg-background px-2 text-xs"
+                            value={it.stock_item_id || ''}
+                            onChange={(e) => handlePickStockForItem(idx, e.target.value)}
+                          >
+                            <option value="">-- Manual --</option>
+                            {stockItems.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name} ({s.current_stock} {s.unit_name})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-1 flex items-center justify-end">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-9 w-9 text-destructive"
+                            onClick={() => removeItem(idx)}
+                            title="Hapus baris"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <div className="sm:col-span-3 space-y-1">
-                        <Label className="text-[10px]">Description / Barang *</Label>
-                        <Input
-                          className="h-9 text-xs font-semibold"
-                          placeholder="SPLIT 1 - 2"
-                          value={it.item_name}
-                          onChange={(e) => updateItem(idx, { item_name: e.target.value })}
-                        />
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 items-end">
+                        <div className="sm:col-span-5 space-y-1">
+                          <Label className="text-[10px]">Description / Barang *</Label>
+                          <Input
+                            className="h-9 text-xs font-semibold"
+                            placeholder="SPLIT 1 - 2"
+                            value={it.item_name}
+                            onChange={(e) => updateItem(idx, { item_name: e.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-2 space-y-1">
+                          <Label className="text-[10px]">Qtt</Label>
+                          <Input
+                            className="h-9 text-xs tabular-nums"
+                            placeholder="726,58"
+                            value={it.qty}
+                            onChange={(e) => updateItem(idx, { qty: e.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-2 space-y-1">
+                          <Label className="text-[10px]">Unit</Label>
+                          <Input
+                            className="h-9 text-xs"
+                            placeholder="Ton"
+                            value={it.unit}
+                            onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                          />
+                        </div>
+                        <div className="sm:col-span-3 space-y-1">
+                          <Label className="text-[10px]">Price (Rp)</Label>
+                          <Input
+                            type="number"
+                            step="any"
+                            className="h-9 text-xs tabular-nums"
+                            placeholder="140000"
+                            value={it.unit_price}
+                            onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
+                          />
+                        </div>
                       </div>
-                      <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-[10px]">Ambil Stok (Opsional)</Label>
-                        <select
-                          className="flex h-9 w-full rounded-lg border border-input bg-background px-2 text-[11px]"
-                          value={it.stock_item_id || ''}
-                          onChange={(e) => handlePickStockForItem(idx, e.target.value)}
-                        >
-                          <option value="">-- Manual --</option>
-                          {stockItems.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name} ({s.current_stock} {s.unit_name})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="sm:col-span-1 space-y-1">
-                        <Label className="text-[10px]">Qtt</Label>
-                        <Input
-                          className="h-9 text-xs tabular-nums"
-                          placeholder="726,58"
-                          value={it.qty}
-                          onChange={(e) => updateItem(idx, { qty: e.target.value })}
-                        />
-                      </div>
-                      <div className="sm:col-span-1 space-y-1">
-                        <Label className="text-[10px]">Unit</Label>
-                        <Input
-                          className="h-9 text-xs"
-                          placeholder="Ton"
-                          value={it.unit}
-                          onChange={(e) => updateItem(idx, { unit: e.target.value })}
-                        />
-                      </div>
-                      <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-[10px]">Price (Rp)</Label>
-                        <Input
-                          type="number"
-                          step="any"
-                          className="h-9 text-xs tabular-nums"
-                          placeholder="140000"
-                          value={it.unit_price}
-                          onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
-                        />
-                      </div>
-                      <div className="sm:col-span-1 flex items-center justify-end gap-1">
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-9 w-9 text-destructive"
-                          onClick={() => removeItem(idx)}
-                          title="Hapus baris"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      <div className="sm:col-span-12 flex justify-end text-[11px] font-bold text-primary tabular-nums">
-                        Sub Total: {formatRupiah(rowSub)}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]">
+                        <span className="text-muted-foreground">
+                          Tampilan Periode:{' '}
+                          <strong className="text-foreground">{it.item_date || '-'}</strong>
+                        </span>
+                        <span className="font-bold text-primary tabular-nums">
+                          Sub Total: {formatRupiah(rowSub)}
+                        </span>
                       </div>
                     </div>
                   );
@@ -1321,9 +1473,9 @@ export default function DocumentsPage() {
                               <td className="px-2 py-1 text-center font-mono text-muted-foreground">{idx + 1}</td>
                               <td className="px-1 py-1">
                                 <Input
-                                  className="h-8 text-xs min-w-[90px]"
-                                  placeholder="12-Nov-26"
-                                  value={w.tanggal}
+                                  type="date"
+                                  className="h-8 text-xs min-w-[132px]"
+                                  value={toISODate(w.tanggal) || ''}
                                   onChange={(e) => updateWeighRow(idx, { tanggal: e.target.value })}
                                 />
                               </td>
@@ -1456,38 +1608,50 @@ export default function DocumentsPage() {
               </div>
             </div>
 
-            {/* Seller, Signer & Greeting */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* Seller & TTD Hormat Kami (Dropdown dari Data Struktural, default Direktur) */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Pilih Penandatangan (Struktural)</Label>
+                <Label>Nama Seller (Data Penimbangan)</Label>
                 <select
                   className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-                  value={selectedSignerId}
-                  onChange={(e) => pickSigner(e.target.value)}
+                  value={form.seller_name}
+                  onChange={(e) => setForm({ ...form, seller_name: e.target.value })}
                 >
-                  <option value="">-- Isi Manual --</option>
+                  {structuralMembers.length === 0 && !form.seller_name && (
+                    <option value="">-- Belum ada data struktural --</option>
+                  )}
+                  {form.seller_name && !structuralMembers.some((m) => m.full_name === form.seller_name) && (
+                    <option value={form.seller_name}>{form.seller_name}</option>
+                  )}
                   {structuralMembers.map((m) => (
-                    <option key={m.id} value={m.id}>
+                    <option key={m.id} value={m.full_name}>
                       {m.full_name} ({m.position_title})
                     </option>
                   ))}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label>Nama Seller (Data Penimbangan)</Label>
-                <Input
-                  placeholder="Contoh: M. FARIZAL ALI"
-                  value={form.seller_name}
-                  onChange={(e) => setForm({ ...form, seller_name: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
                 <Label>TTD Hormat Kami</Label>
-                <Input
-                  placeholder="Contoh: FARIZAL"
+                <select
+                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
                   value={form.signed_by}
-                  onChange={(e) => setForm({ ...form, signed_by: e.target.value })}
-                />
+                  onChange={(e) => handleSelectSignedBy(e.target.value)}
+                >
+                  {structuralMembers.length === 0 && !form.signed_by && (
+                    <option value="">-- Belum ada data struktural --</option>
+                  )}
+                  {form.signed_by && !structuralMembers.some((m) => m.full_name === form.signed_by) && (
+                    <option value={form.signed_by}>
+                      {form.signed_by}
+                      {form.signed_title ? ` (${form.signed_title})` : ''}
+                    </option>
+                  )}
+                  {structuralMembers.map((m) => (
+                    <option key={m.id} value={m.full_name}>
+                      {m.full_name} ({m.position_title})
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
