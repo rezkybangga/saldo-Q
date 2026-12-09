@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Menu,
   Plus,
+  ShieldAlert,
   Truck,
   Wallet,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ export function AppLayout({ children }) {
     quickTxDefaultType,
     openQuickTx,
     canAccess,
+    pendingUsersCount,
   } = useApp();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -123,6 +125,25 @@ export function AppLayout({ children }) {
               <ThemeToggle />
             </div>
           </div>
+
+          {/* Pending User Registration Approval Banner for Administrator */}
+          {isAdmin && pendingUsersCount > 0 && pathname !== '/users' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-sky-950 dark:text-sky-100 lg:px-6">
+              <div className="flex items-center gap-2 font-semibold">
+                <ShieldAlert className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span>
+                  Ada <strong>{pendingUsersCount} pengajuan pembuatan akun baru</strong> menunggu verifikasi &amp;
+                  approval Administrator.
+                </span>
+              </div>
+              <Link
+                href="/users"
+                className="inline-flex h-7 items-center rounded-lg bg-sky-600 px-3 text-xs font-bold text-white transition hover:bg-sky-700"
+              >
+                Tinjau Approval
+              </Link>
+            </div>
+          )}
 
           {/* Yellow Administrator Monitoring Banner */}
           {monitoredUser && (

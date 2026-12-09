@@ -25,6 +25,7 @@ var allMenuIDs = []string{
 	"assets",
 	"stock",
 	"fleet",
+	"deliveries",
 	"structural",
 	"users",
 	"settings",
@@ -135,11 +136,15 @@ func (a *App) Login(w http.ResponseWriter, r *http.Request) {
 
 	statusUpper := strings.ToUpper(strings.TrimSpace(u.Status))
 	if statusUpper == "PENDING" {
-		writeError(w, http.StatusForbidden, "Akun Anda sedang menunggu verifikasi Administrator.")
+		writeError(w, http.StatusForbidden, "Akun Anda belum aktif — sedang menunggu verifikasi dan approval dari Administrator.")
 		return
 	}
 	if statusUpper == "REJECTED" {
-		writeError(w, http.StatusForbidden, "Pendaftaran akun Anda ditolak oleh Administrator.")
+		writeError(w, http.StatusForbidden, "Pengajuan pembuatan akun Anda tidak diizinkan (ditolak) oleh Administrator.")
+		return
+	}
+	if statusUpper != "ACTIVE" {
+		writeError(w, http.StatusForbidden, "Akun Anda belum diizinkan aktif oleh Administrator.")
 		return
 	}
 
@@ -208,10 +213,11 @@ func (a *App) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, "Pendaftaran berhasil! Akun Anda menunggu verifikasi Administrator.", map[string]any{
-		"id":       id,
-		"username": req.Username,
-		"status":   "PENDING",
+	writeJSON(w, http.StatusCreated, "Pengajuan pembuatan akun berhasil dikirim! Menunggu verifikasi dan approval Administrator.", map[string]any{
+		"id":        id,
+		"username":  req.Username,
+		"full_name": req.FullName,
+		"status":    "PENDING",
 	})
 }
 

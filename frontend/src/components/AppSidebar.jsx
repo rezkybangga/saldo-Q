@@ -53,7 +53,7 @@ const NAV_GROUPS = [
 
 export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate }) {
   const pathname = usePathname();
-  const { user, effectiveUser, isAdmin, canAccess, logout } = useApp();
+  const { user, effectiveUser, isAdmin, canAccess, logout, pendingUsersCount } = useApp();
 
   const visibleMenus = MENU_DEFINITIONS.filter((m) => {
     if (m.adminOnly) return isAdmin;
@@ -141,7 +141,20 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
                         active ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
                       )}
                     />
-                    {!collapsed && <span className="truncate">{m.label}</span>}
+                    {!collapsed && <span className="truncate flex-1">{m.label}</span>}
+                    {m.id === 'users' && pendingUsersCount > 0 && (
+                      <span
+                        className={cn(
+                          'flex items-center justify-center rounded-full bg-amber-500 font-bold text-slate-950 tabular-nums',
+                          collapsed
+                            ? 'absolute right-1.5 top-1 h-4 min-w-[16px] px-1 text-[9px]'
+                            : 'h-5 min-w-[20px] px-1.5 text-[10px]'
+                        )}
+                        title={`${pendingUsersCount} akun menunggu approval`}
+                      >
+                        {pendingUsersCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}

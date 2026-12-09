@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, Edit3, Eye, Plus, ShieldCheck, Trash2, UserX, X } from 'lucide-react';
+import { Camera, CheckCircle2, Clock, Edit3, Eye, Plus, ShieldCheck, Trash2, UserX, X } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
@@ -37,7 +37,7 @@ const ROLE_OPTIONS = [
 ];
 
 export default function UsersPage() {
-  const { user: currentUser, refreshAuth, monitoredUser, setMonitoredUser } = useApp();
+  const { user: currentUser, refreshAuth, monitoredUser, setMonitoredUser, refreshPendingUsers } = useApp();
   const [users, setUsers] = useState([]);
   const [filterTab, setFilterTab] = useState('ALL');
   const [showModal, setShowModal] = useState(false);
@@ -182,6 +182,7 @@ export default function UsersPage() {
         });
         setShowModal(false);
         await loadUsers();
+        await refreshPendingUsers();
       } catch {
         // handled
       }
@@ -202,6 +203,7 @@ export default function UsersPage() {
       });
       setShowModal(false);
       await loadUsers();
+      await refreshPendingUsers();
       if (currentUser?.id === editingUser.id) {
         await refreshAuth();
       }
@@ -211,15 +213,16 @@ export default function UsersPage() {
   };
 
   const quickReject = async (u) => {
-    if (!confirm(`Tolak pendaftaran akun "${u.full_name}" (${u.username})?`)) return;
+    if (!confirm(`Tolak (tidak izinkan) pembuatan akun "${u.full_name}" (@${u.username})?`)) return;
     try {
       await apiFetch(`/api/users/${u.id}/verify`, {
         method: 'POST',
         body: { status: 'REJECTED', role: u.role },
         notifySuccess: true,
-        successTitle: 'Pendaftaran Ditolak',
+        successTitle: 'Pengajuan Ditolak',
       });
       await loadUsers();
+      await refreshPendingUsers();
     } catch {
       // handled
     }
@@ -234,13 +237,15 @@ export default function UsersPage() {
         successTitle: 'User Dihapus',
       });
       await loadUsers();
+      await refreshPendingUsers();
     } catch {
       // handled
     }
   };
 
   const isAdminRole = (role) => role === 'administrator' || role === 'admin';
-  const pendingCount = users.filter((u) => u.status === 'PENDING').length;
+  const pendingUsers = users.filter((u) => u.status === 'PENDING');
+  const pendingCount = pendingUsers.length;
   const filteredUsers = users.filter((u) => (filterTab === 'ALL' ? true : u.status === filterTab));
 
   return (
@@ -258,6 +263,62 @@ export default function UsersPage() {
             Tambah User Baru
           </Button>
         </div>
+
+        {/* Dedicated Admin Approval Queue Card */}
+        {pendingCount > 0 && (
+          <Card className="border-amber-500/40 bg-amber-500/[0.06]">
+            <CardContent className="p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                    <Clock className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-extrabold text-amber-900 dark:text-amber-200">
+                      Menunggu Approval Administrator ({pendingCount} Pengajuan Akun Baru)
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Tentukan apakah pendaftaran akun di bawah ini diizinkan (Approve) atau ditolak.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                {pendingUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={u.avatar_url || '/images/no-image.svg'}
+                        alt={u.full_name}
+                        className="h-10 w-10 shrink-0 rounded-xl border bg-muted object-cover"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold">{u.full_name}</div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          @{u.username} {u.email ? `• ${u.email}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button size="sm" variant="success" onClick={() => openEditOrVerify(u, true)}>
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Izinkan (Approve)
+                      </Button>
+                      <Button size="sm" variant="destructive" onClick={() => quickReject(u)}>
+                        <UserX className="h-3.5 w-3.5" />
+                        Tolak
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <Tabs value={filterTab} onValueChange={setFilterTab}>
           <TabsList>
@@ -349,7 +410,7 @@ export default function UsersPage() {
                             <>
                               <Button size="sm" variant="success" onClick={() => openEditOrVerify(u, true)}>
                                 <CheckCircle2 className="h-3.5 w-3.5" />
-                                Verifikasi
+                                Izinkan (Approve)
                               </Button>
                               <Button size="sm" variant="destructive" onClick={() => quickReject(u)}>
                                 <UserX className="h-3.5 w-3.5" />
@@ -401,7 +462,7 @@ export default function UsersPage() {
               {!editingUser
                 ? 'Tambah Pengguna Baru'
                 : editingUser.status === 'PENDING'
-                ? `Verifikasi User: ${editingUser.full_name}`
+                ? `Approval Akun Baru: ${editingUser.full_name}`
                 : `Edit User & Foto: ${editingUser.full_name}`}
             </DialogTitle>
             <DialogDescription>
@@ -572,7 +633,15 @@ export default function UsersPage() {
               <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
                 Batal
               </Button>
-              <Button type="submit">Simpan Perubahan</Button>
+              <Button type="submit">
+                {editingUser?.status === 'PENDING'
+                  ? form.status === 'ACTIVE'
+                    ? 'Setujui & Izinkan Akun'
+                    : form.status === 'REJECTED'
+                    ? 'Tolak Pengajuan Akun'
+                    : 'Simpan Status Pending'
+                  : 'Simpan Perubahan'}
+              </Button>
             </div>
           </form>
         </DialogContent>

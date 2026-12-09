@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Lock, LogIn, Sparkles, UserPlus, User } from 'lucide-react';
+import { Clock, Eye, EyeOff, Lock, LogIn, ShieldCheck, Sparkles, UserPlus, User } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { useApp } from './AppProvider';
 import { ThemeToggle } from './ThemeToggle';
@@ -45,6 +45,8 @@ export function LoginScreen() {
 
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const [regForm, setRegForm] = useState({ full_name: '', username: '', email: '', password: '' });
+  const [pendingRegInfo, setPendingRegInfo] = useState(null);
+  const [loginErrorMsg, setLoginErrorMsg] = useState('');
 
   const userPlaceholder = useTypewriterText([
     'Masukkan username...',
@@ -62,6 +64,7 @@ export function LoginScreen() {
       return;
     }
     setLoading(true);
+    setLoginErrorMsg('');
     try {
       const userData = await apiFetch('/api/auth/login', {
         method: 'POST',
@@ -71,8 +74,8 @@ export function LoginScreen() {
       });
       setUser(userData);
       await loadSettings();
-    } catch {
-      // handled
+    } catch (err) {
+      if (err?.message) setLoginErrorMsg(err.message);
     } finally {
       setLoading(false);
     }
@@ -80,20 +83,22 @@ export function LoginScreen() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    if (!regForm.username.trim() || regForm.password.length < 6) {
-      notifyAlert('error', 'Username wajib diisi & password minimal 6 karakter.', 'Validasi Pendaftaran');
+    if (!regForm.full_name.trim() || !regForm.username.trim() || regForm.password.length < 6) {
+      notifyAlert('error', 'Nama lengkap, username wajib diisi & password minimal 6 karakter.', 'Validasi Pendaftaran');
       return;
     }
     setLoading(true);
     try {
+      const submittedName = regForm.full_name.trim();
+      const submittedUser = regForm.username.trim();
       await apiFetch('/api/auth/register', {
         method: 'POST',
         body: regForm,
         notifySuccess: true,
-        successTitle: 'Pendaftaran Terkirim',
+        successTitle: 'Menunggu Approval Admin',
       });
       setRegForm({ full_name: '', username: '', email: '', password: '' });
-      setTab('login');
+      setPendingRegInfo({ full_name: submittedName, username: submittedUser });
     } catch {
       // handled
     } finally {
@@ -161,6 +166,13 @@ export function LoginScreen() {
                 <CardTitle className="text-base">Selamat Datang Kembali</CardTitle>
                 <CardDescription>Masuk dengan akun terdaftar untuk mengelola operasional.</CardDescription>
 
+                {loginErrorMsg && (
+                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-medium text-amber-800 dark:text-amber-200">
+                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>{loginErrorMsg}</span>
+                  </div>
+                )}
+
                 <form onSubmit={handleLogin} className="mt-4 space-y-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="login-username">Username</Label>
@@ -220,54 +232,86 @@ export function LoginScreen() {
               </TabsContent>
 
               <TabsContent value="register" className="mt-4">
-                <CardTitle className="text-base">Daftar Akun Baru</CardTitle>
-                <CardDescription>Akun baru akan menunggu verifikasi Administrator sebelum aktif.</CardDescription>
-
-                <form onSubmit={handleRegister} className="mt-4 space-y-3">
-                  <div className="space-y-1.5">
-                    <Label>Nama Lengkap</Label>
-                    <Input
-                      placeholder="Contoh: Budi Santoso"
-                      value={regForm.full_name}
-                      onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label>Username</Label>
-                      <Input
-                        placeholder="budi_pegawai"
-                        value={regForm.username}
-                        onChange={(e) => setRegForm({ ...regForm, username: e.target.value })}
-                        required
-                      />
+                {pendingRegInfo ? (
+                  <div className="space-y-4 py-2 text-center">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      <Clock className="h-7 w-7" />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label>Email (Opsional)</Label>
-                      <Input
-                        type="email"
-                        placeholder="budi@email.com"
-                        value={regForm.email}
-                        onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                      />
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                        Menunggu Verifikasi &amp; Approval Admin
+                      </div>
+                      <CardTitle className="pt-1 text-base">Pengajuan Akun Terkirim</CardTitle>
+                      <CardDescription className="text-xs leading-relaxed">
+                        Pengajuan akun atas nama <strong className="text-foreground">{pendingRegInfo.full_name}</strong>{' '}
+                        (<span className="font-mono">@{pendingRegInfo.username}</span>) telah dikirim ke{' '}
+                        <strong className="text-foreground">Administrator</strong>. Akun baru dapat digunakan setelah
+                        diverifikasi dan diizinkan (approve) oleh Administrator.
+                      </CardDescription>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        setPendingRegInfo(null);
+                        setTab('login');
+                      }}
+                    >
+                      Kembali ke Halaman Masuk
+                    </Button>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label>Password (Min. 6 Karakter)</Label>
-                    <Input
-                      type="password"
-                      placeholder="Minimal 6 karakter"
-                      value={regForm.password}
-                      onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
-                      required
-                    />
-                  </div>
+                ) : (
+                  <>
+                    <CardTitle className="text-base">Ajukan Pembuatan Akun Baru</CardTitle>
+                    <CardDescription>
+                      Setiap pendaftaran wajib diverifikasi dan di-approve (diizinkan / ditolak) oleh Administrator.
+                    </CardDescription>
 
-                  <Button type="submit" className="w-full" size="lg" disabled={loading}>
-                    {loading ? 'Mendaftarkan...' : 'Daftar Akun'}
-                  </Button>
-                </form>
+                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 p-2.5 text-[11px] text-sky-800 dark:text-sky-200">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+                      <span>
+                        Setelah mendaftar, akun berstatus <strong>Menunggu Approval Admin</strong> dan belum dapat
+                        masuk sebelum disetujui Administrator.
+                      </span>
+                    </div>
+
+                    <form onSubmit={handleRegister} className="mt-4 space-y-3">
+                      <div className="space-y-1.5">
+                        <Label>Nama Lengkap *</Label>
+                        <Input
+                          placeholder="Contoh: Budi Santoso"
+                          value={regForm.full_name}
+                          onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Username *</Label>
+                        <Input
+                          placeholder="budi_pegawai"
+                          value={regForm.username}
+                          onChange={(e) => setRegForm({ ...regForm, username: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Password (Min. 6 Karakter) *</Label>
+                        <Input
+                          type="password"
+                          placeholder="Minimal 6 karakter"
+                          value={regForm.password}
+                          onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                          required
+                        />
+                      </div>
+
+                      <Button type="submit" className="w-full" size="lg" disabled={loading}>
+                        {loading ? 'Mengirim Pengajuan...' : 'Ajukan Pendaftaran Akun'}
+                      </Button>
+                    </form>
+                  </>
+                )}
               </TabsContent>
             </Tabs>
           </CardHeader>

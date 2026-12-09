@@ -30,6 +30,7 @@ export function AppProvider({ children }) {
   const [quickTxModalOpen, setQuickTxModalOpen] = useState(false);
   const [quickTxDefaultType, setQuickTxDefaultType] = useState('INCOME');
   const [txRefreshCounter, setTxRefreshCounter] = useState(0);
+  const [pendingUsersCount, setPendingUsersCount] = useState(0);
 
   useEffect(() => {
     return registerAlertHandler((alert) => {
@@ -97,6 +98,31 @@ export function AppProvider({ children }) {
 
   const isAdmin = user?.role === 'administrator' || user?.role === 'admin';
 
+  const refreshPendingUsers = useCallback(async () => {
+    if (!isAdmin) {
+      setPendingUsersCount(0);
+      return;
+    }
+    try {
+      const list = await apiFetch('/api/users', { notifyError: false });
+      if (Array.isArray(list)) {
+        setPendingUsersCount(list.filter((u) => String(u.status || '').toUpperCase() === 'PENDING').length);
+      }
+    } catch {
+      // ignore
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingUsersCount(0);
+      return;
+    }
+    refreshPendingUsers();
+    const timer = setInterval(refreshPendingUsers, 30000);
+    return () => clearInterval(timer);
+  }, [isAdmin, refreshPendingUsers]);
+
   const canAccess = useCallback(
     (menuId) => {
       if (!effectiveUser) return false;
@@ -138,6 +164,8 @@ export function AppProvider({ children }) {
         openQuickTx,
         txRefreshCounter,
         triggerTxRefresh,
+        pendingUsersCount,
+        refreshPendingUsers,
       }}
     >
       {children}
