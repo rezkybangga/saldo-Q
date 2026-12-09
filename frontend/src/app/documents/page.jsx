@@ -1156,21 +1156,6 @@ export default function DocumentsPage() {
                 </div>
               </div>
 
-              {/* Signature */}
-              <div className="flex justify-end pt-4">
-                <div className="text-center text-xs w-52">
-                  <div className="text-zinc-500">
-                    {companySettings.city ? `${companySettings.city}, ` : ''}
-                    {formatDateID(previewDoc.doc_date)}
-                  </div>
-                  <div className="font-semibold text-zinc-900 mt-0.5">Hormat kami,</div>
-                  <div className="mt-14 border-t border-zinc-900 pt-1.5 font-bold uppercase tracking-wide text-zinc-950">
-                    {previewDoc.signed_by || directorName || cleanPersonName(previewDoc.seller_name)}
-                  </div>
-                  {previewDoc.signed_title && <div className="text-[11px] text-zinc-500">{previewDoc.signed_title}</div>}
-                </div>
-              </div>
-
               {/* Lampiran Data Penimbangan Preview */}
               {previewDoc.weighing_records?.length > 0 && (
                 <div className="pt-8 mt-4 border-t border-dashed border-zinc-300 space-y-5">
@@ -1257,6 +1242,21 @@ export default function DocumentsPage() {
                   </div>
                 </div>
               )}
+
+              {/* Signature — selalu di paling bawah (di bawah Data Penimbangan) */}
+              <div className="flex justify-end pt-4">
+                <div className="text-center text-xs w-52">
+                  <div className="text-zinc-500">
+                    {companySettings.city ? `${companySettings.city}, ` : ''}
+                    {formatDateID(previewDoc.doc_date)}
+                  </div>
+                  <div className="font-semibold text-zinc-900 mt-0.5">Hormat kami,</div>
+                  <div className="mt-14 border-t border-zinc-900 pt-1.5 font-bold uppercase tracking-wide text-zinc-950">
+                    {previewDoc.signed_by || directorName || cleanPersonName(previewDoc.seller_name)}
+                  </div>
+                  {previewDoc.signed_title && <div className="text-[11px] text-zinc-500">{previewDoc.signed_title}</div>}
+                </div>
+              </div>
             </div>
           </div>
         )}

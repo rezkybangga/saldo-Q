@@ -752,6 +752,9 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     </div>
   </div>
 
+  ${
+    weighing.length === 0
+      ? `
   <div class="sign-wrap">
     <div class="sign-box">
       <div class="sign-city">${city ? `${escHtml(city)}, ` : ''}${escHtml(formatDateID(doc.doc_date))}</div>
@@ -760,7 +763,9 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
       <div class="sign-name">${escHtml(doc.signed_by || sellerDisplayName)}</div>
       ${doc.signed_title ? `<div class="sign-role">${escHtml(doc.signed_title)}</div>` : ''}
     </div>
-  </div>
+  </div>`
+      : ''
+  }
 
   <div class="doc-footnote">
     <span>${escHtml(companyName)}</span>
@@ -826,6 +831,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
 
     <div class="sign-wrap">
       <div class="sign-box">
+        <div class="sign-city">${city ? `${escHtml(city)}, ` : ''}${escHtml(formatDateID(doc.doc_date))}</div>
         <div class="sign-head">Hormat kami,</div>
         <div class="sign-space"></div>
         <div class="sign-name">${escHtml(doc.signed_by || sellerDisplayName)}</div>
