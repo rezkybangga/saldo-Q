@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Building2, Eye, EyeOff, Lock, LogIn, Sparkles, UserPlus, User } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogIn, Sparkles, UserPlus, User } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { useApp } from './AppProvider';
 import { ThemeToggle } from './ThemeToggle';
 import { Button } from './ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Card, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
@@ -40,7 +40,6 @@ function useTypewriterText(phrases, typingSpeed = 65, pauseMs = 1700) {
 export function LoginScreen() {
   const { setUser, loadSettings } = useApp();
   const [tab, setTab] = useState('login');
-  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
 
@@ -48,20 +47,13 @@ export function LoginScreen() {
   const [regForm, setRegForm] = useState({ full_name: '', username: '', email: '', password: '' });
 
   const userPlaceholder = useTypewriterText([
-    'Masukkan username atau email...',
-    'Contoh: admin',
-    'Contoh: operator@telagaarta.id',
+    'Masukkan username...',
+    'Masukkan username akun Anda',
   ]);
   const passPlaceholder = useTypewriterText([
     'Masukkan kata sandi...',
     'Minimal 6 karakter aman',
   ]);
-
-  useEffect(() => {
-    apiFetch('/api/auth/providers', { notifyError: false })
-      .then((res) => setGoogleEnabled(Boolean(res?.google_enabled)))
-      .catch(() => {});
-  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -126,10 +118,14 @@ export function LoginScreen() {
         {/* Animated Logo & Heading */}
         <div className="flex flex-col items-center text-center space-y-3">
           <div className="relative flex items-center justify-center">
-            <span className="animate-pulse-ring absolute h-20 w-20 rounded-3xl bg-emerald-500/30" />
-            <div className="animate-logo-float relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 text-white shadow-xl shadow-emerald-600/30">
-              <span className="animate-logo-shine absolute inset-y-0 w-10 bg-white/30 blur-sm" />
-              <Building2 className="relative h-8 w-8" />
+            <span className="animate-pulse-ring absolute h-24 w-24 rounded-3xl bg-sky-500/20" />
+            <div className="animate-logo-float relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xl shadow-slate-900/10">
+              <span className="animate-logo-shine absolute inset-y-0 w-10 bg-white/40 blur-sm" />
+              <img
+                src="/images/login-logo.png"
+                alt="Logo CV Telaga Arta Baraka"
+                className="relative h-full w-full object-contain"
+              />
             </div>
           </div>
 
@@ -148,7 +144,7 @@ export function LoginScreen() {
         </div>
 
         <Card className="border-border/80 bg-card/90 shadow-2xl backdrop-blur-xl">
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-6">
             <Tabs value={tab} onValueChange={setTab} className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="login">
@@ -167,7 +163,7 @@ export function LoginScreen() {
 
                 <form onSubmit={handleLogin} className="mt-4 space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="login-username">Username atau Email</Label>
+                    <Label htmlFor="login-username">Username</Label>
                     <div className="relative">
                       <User className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -221,26 +217,6 @@ export function LoginScreen() {
                     {loading ? 'Memproses...' : 'Masuk ke Saldo-Q'}
                   </Button>
                 </form>
-
-                {googleEnabled && (
-                  <div className="mt-4 space-y-3">
-                    <div className="relative flex items-center justify-center">
-                      <span className="w-full border-t" />
-                      <span className="bg-card px-2 text-xs text-muted-foreground">atau</span>
-                      <span className="w-full border-t" />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => {
-                        window.location.href = '/api/auth/google/login';
-                      }}
-                    >
-                      Masuk dengan Google (Gmail)
-                    </Button>
-                  </div>
-                )}
               </TabsContent>
 
               <TabsContent value="register" className="mt-4">
@@ -295,10 +271,6 @@ export function LoginScreen() {
               </TabsContent>
             </Tabs>
           </CardHeader>
-          <CardContent className="pt-0 text-center text-xs text-muted-foreground">
-            Akun default awal: <code className="rounded bg-muted px-1.5 py-0.5 font-semibold">admin</code> /{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-semibold">admin123</code>
-          </CardContent>
         </Card>
       </div>
     </div>
