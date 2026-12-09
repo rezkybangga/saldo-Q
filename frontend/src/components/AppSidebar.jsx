@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Boxes,
-  Building2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -25,22 +24,31 @@ import {
 import { cn } from '@/lib/utils';
 import { useApp } from './AppProvider';
 import { ThemeToggle } from './ThemeToggle';
-import { Separator } from './ui/separator';
 
 export const MENU_DEFINITIONS = [
-  { id: 'dashboard', href: '/', label: 'Dashboard', desc: 'Ringkasan Bisnis', icon: LayoutDashboard, section: 'main' },
-  { id: 'accounting', href: '/accounting', label: 'Akuntansi', desc: 'Jurnal, Kas & Laba Rugi', icon: Wallet, section: 'main' },
-  { id: 'stock', href: '/stock', label: 'Stok Barang', desc: 'Koral, Satuan & Timbangan', icon: Boxes, section: 'main' },
-  { id: 'fleet', href: '/fleet', label: 'Armada & Driver', desc: 'Truk NOPOL & Status Kirim', icon: Truck, section: 'main' },
-  { id: 'deliveries', href: '/deliveries', label: 'Data Pengiriman', desc: 'Rekap Material, Plat & Ritase', icon: ClipboardList, section: 'main' },
-  { id: 'documents', href: '/documents', label: 'Nota & Invoice', desc: 'Invoice, Nota & Kwitansi', icon: FileSpreadsheet, section: 'main' },
-  { id: 'contacts', href: '/contacts', label: 'Data Customer', desc: 'Customer, Vendor, Instansi & Maps', icon: MapPin, section: 'main' },
-  { id: 'gallery', href: '/gallery', label: 'Gallery Kerja', desc: 'Bukti Foto & Deskripsi', icon: Images, section: 'main' },
-  { id: 'esurat', href: '/esurat', label: 'e-Surat', desc: 'Jalan, Penawaran, PKS', icon: MailCheck, section: 'main' },
-  { id: 'assets', href: '/assets', label: 'Aset Perusahaan', desc: 'Kendaraan, Mesin & Surat', icon: Package, section: 'main' },
-  { id: 'structural', href: '/structural', label: 'Struktural', desc: 'Direktur, Pegawai & Driver', icon: Network, section: 'main' },
-  { id: 'users', href: '/users', label: 'Manajemen User', desc: 'Foto, Verifikasi & Akses', icon: Users, section: 'admin', adminOnly: true },
-  { id: 'settings', href: '/settings', label: 'Pengaturan', desc: 'Profil Usaha & Kop Surat', icon: Settings, section: 'admin' },
+  { id: 'dashboard', href: '/', label: 'Dashboard', icon: LayoutDashboard, group: 'finance' },
+  { id: 'accounting', href: '/accounting', label: 'Akuntansi', icon: Wallet, group: 'finance' },
+  { id: 'documents', href: '/documents', label: 'Nota & Invoice', icon: FileSpreadsheet, group: 'finance' },
+
+  { id: 'stock', href: '/stock', label: 'Stok Barang', icon: Boxes, group: 'operations' },
+  { id: 'fleet', href: '/fleet', label: 'Armada & Driver', icon: Truck, group: 'operations' },
+  { id: 'deliveries', href: '/deliveries', label: 'Data Pengiriman', icon: ClipboardList, group: 'operations' },
+  { id: 'contacts', href: '/contacts', label: 'Data Customer', icon: MapPin, group: 'operations' },
+
+  { id: 'assets', href: '/assets', label: 'Aset Perusahaan', icon: Package, group: 'company' },
+  { id: 'structural', href: '/structural', label: 'Struktural', icon: Network, group: 'company' },
+  { id: 'esurat', href: '/esurat', label: 'e-Surat', icon: MailCheck, group: 'company' },
+  { id: 'gallery', href: '/gallery', label: 'Gallery Kerja', icon: Images, group: 'company' },
+
+  { id: 'users', href: '/users', label: 'Manajemen User', icon: Users, group: 'system', adminOnly: true },
+  { id: 'settings', href: '/settings', label: 'Pengaturan', icon: Settings, group: 'system' },
+];
+
+const NAV_GROUPS = [
+  { key: 'finance', title: 'Keuangan & Tagihan' },
+  { key: 'operations', title: 'Operasional & Logistik' },
+  { key: 'company', title: 'Perusahaan & Arsip' },
+  { key: 'system', title: 'Sistem' },
 ];
 
 export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate }) {
@@ -52,81 +60,30 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
     return canAccess(m.id);
   });
 
-  const mainMenus = visibleMenus.filter((m) => m.section === 'main');
-  const adminMenus = visibleMenus.filter((m) => m.section === 'admin');
-
-  const renderGroup = (title, items) => {
-    if (items.length === 0) return null;
-    return (
-      <div className="space-y-1">
-        {!collapsed && (
-          <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-            {title}
-          </div>
-        )}
-        {items.map((m) => {
-          const Icon = m.icon;
-          const active = pathname === m.href;
-          return (
-            <Link
-              key={m.id}
-              href={m.href}
-              onClick={() => onNavigate?.(m.id)}
-              title={collapsed ? m.label : undefined}
-              className={cn(
-                'group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold transition-all',
-                active
-                  ? 'bg-emerald-500/15 text-emerald-300 shadow-sm ring-1 ring-emerald-500/35'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white',
-                collapsed && 'justify-center px-2'
-              )}
-            >
-              <span
-                className={cn(
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-transform duration-200 group-hover:scale-105',
-                  active
-                    ? 'border-emerald-400/40 bg-emerald-500 text-slate-950 shadow-sm shadow-emerald-500/40'
-                    : 'border-slate-700/70 bg-slate-800/70 text-slate-300 group-hover:border-emerald-500/40 group-hover:text-emerald-300'
-                )}
-              >
-                <Icon className="h-4 w-4" />
-              </span>
-              {!collapsed && (
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-bold leading-tight">{m.label}</div>
-                  <div className="truncate text-[11px] font-normal text-slate-400">{m.desc}</div>
-                </div>
-              )}
-            </Link>
-          );
-        })}
-      </div>
-    );
-  };
-
   const displayAvatar = effectiveUser?.avatar_url || '/images/no-image.svg';
 
   return (
-    <div className="flex h-full flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100">
-      {/* Header */}
-      <div className={cn('flex items-center justify-between gap-2 px-3 py-4 border-b border-slate-800', collapsed && 'justify-center px-2')}>
+    <div className="flex h-full flex-col bg-[#0c111d] text-slate-300 select-none">
+      {/* Top Brand Header — Pure Typographic, Tanpa Icon */}
+      <div
+        className={cn(
+          'flex items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-4',
+          collapsed && 'flex-col justify-center gap-2.5 px-2 py-3.5'
+        )}
+      >
         {!collapsed ? (
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25">
-                <Building2 className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="truncate text-xs font-extrabold tracking-wider text-emerald-300">
-                  CV TELAGA ARTA BARAKA
-                </div>
-                <div className="text-[10px] text-slate-400">Saldo-Q Enterprise</div>
-              </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400 leading-none">
+              APLIKASI
+            </div>
+            <div className="mt-1.5 text-[13.5px] font-semibold tracking-tight text-white leading-snug">
+              Manajemen Keuangan dan Bisnis
             </div>
           </div>
         ) : (
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-extrabold text-white">
-            SQ
+          <div className="text-center">
+            <div className="text-[11px] font-bold tracking-[0.18em] text-emerald-400">APP</div>
+            <div className="text-[9px] font-semibold text-slate-400">MKB</div>
           </div>
         )}
 
@@ -134,52 +91,99 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-300 hover:border-emerald-500/50 hover:text-white"
+            className="hidden lg:flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] text-slate-400 transition-colors hover:border-white/[0.16] hover:bg-white/[0.07] hover:text-white"
             title={collapsed ? 'Perluas Sidebar' : 'Ciutkan Sidebar'}
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
           </button>
         )}
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 space-y-2 overflow-y-auto px-2.5 py-3">
-        {renderGroup('Menu Utama', mainMenus)}
-        {adminMenus.length > 0 && <Separator className="my-2 bg-slate-800" />}
-        {renderGroup('Administrasi', adminMenus)}
+      {/* Grouped Navigation */}
+      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 [scrollbar-width:thin] [scrollbar-color:rgba(148,163,184,0.2)_transparent]">
+        {NAV_GROUPS.map((grp, groupIdx) => {
+          const items = visibleMenus.filter((m) => m.group === grp.key);
+          if (items.length === 0) return null;
+
+          return (
+            <div key={grp.key} className="space-y-0.5">
+              {!collapsed ? (
+                <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                  {grp.title}
+                </div>
+              ) : (
+                groupIdx > 0 && <div className="mx-2 my-2 border-t border-white/[0.07]" />
+              )}
+
+              {items.map((m) => {
+                const Icon = m.icon;
+                const active = pathname === m.href;
+                return (
+                  <Link
+                    key={m.id}
+                    href={m.href}
+                    onClick={() => onNavigate?.(m.id)}
+                    title={collapsed ? m.label : undefined}
+                    className={cn(
+                      'group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors duration-150',
+                      active
+                        ? 'bg-white/[0.08] font-semibold text-white'
+                        : 'font-medium text-slate-400 hover:bg-white/[0.04] hover:text-slate-100',
+                      collapsed && 'justify-center px-0'
+                    )}
+                  >
+                    {active && (
+                      <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-emerald-400" />
+                    )}
+                    <Icon
+                      className={cn(
+                        'h-4 w-4 shrink-0 transition-colors',
+                        active ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
+                      )}
+                    />
+                    {!collapsed && <span className="truncate">{m.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })}
       </nav>
 
-      {/* Footer */}
-      <div className="border-t border-slate-800 p-3 space-y-2.5">
+      {/* Compact Developer-Grade Footer */}
+      <div className="border-t border-white/[0.07] bg-black/20 p-2.5 space-y-2">
         {user && (
           <div
             className={cn(
-              'flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-900/70 p-2',
-              collapsed && 'justify-center p-1.5'
+              'flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-2',
+              collapsed && 'justify-center px-1.5 py-1.5'
             )}
           >
             <img
               src={displayAvatar}
               alt={user.full_name || user.username}
-              className="h-9 w-9 shrink-0 rounded-full border border-emerald-500/30 bg-slate-800 object-cover"
+              className="h-8 w-8 shrink-0 rounded-full border border-white/10 bg-slate-800 object-cover"
             />
             {!collapsed && (
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold text-white">{user.full_name || user.username}</div>
-                <div className="truncate text-[11px] capitalize text-slate-400">
-                  {user.role} &bull; @{user.username}
+                <div className="truncate text-xs font-semibold text-slate-100 leading-tight">
+                  {user.full_name || user.username}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-slate-500">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                  <span className="capitalize truncate">{user.role}</span>
                 </div>
               </div>
             )}
           </div>
         )}
 
-        <div className={cn('flex items-center gap-2', collapsed && 'flex-col')}>
+        <div className={cn('flex items-center gap-1.5', collapsed && 'flex-col')}>
           <ThemeToggle
             showLabel={!collapsed}
             className={cn(
-              'border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-800',
-              !collapsed && 'flex-1 justify-center'
+              'h-8 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white',
+              collapsed ? 'w-8 p-0 justify-center' : 'flex-1 justify-center'
             )}
           />
           <button
@@ -187,8 +191,8 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
             onClick={logout}
             title="Keluar"
             className={cn(
-              'flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-600 hover:text-white',
-              collapsed ? 'w-9 h-9 p-0' : 'flex-1'
+              'flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs font-medium text-slate-400 transition-colors hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300',
+              collapsed ? 'w-8 p-0' : 'flex-1'
             )}
           >
             <LogOut className="h-3.5 w-3.5" />
@@ -204,8 +208,8 @@ export function AppSidebar({ collapsed, setCollapsed }) {
   return (
     <aside
       className={cn(
-        'no-print hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-slate-800 transition-all duration-200',
-        collapsed ? 'lg:w-[76px]' : 'lg:w-64'
+        'no-print hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-white/[0.07] bg-[#0c111d] transition-[width] duration-200',
+        collapsed ? 'lg:w-[68px]' : 'lg:w-64'
       )}
     >
       <SidebarContent collapsed={collapsed} onToggleCollapse={() => setCollapsed(!collapsed)} />

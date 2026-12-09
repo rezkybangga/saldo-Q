@@ -69,7 +69,7 @@ export function AppLayout({ children }) {
 
       {/* Mobile & Tablet Drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 p-0 border-r border-slate-800 bg-slate-950">
+        <SheetContent side="left" className="w-64 p-0 border-r border-white/[0.07] bg-[#0c111d]">
           <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
