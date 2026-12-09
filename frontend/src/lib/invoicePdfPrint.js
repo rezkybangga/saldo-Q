@@ -44,17 +44,29 @@ function getShieldSVG(companyName) {
     </svg>`;
 }
 
-export function printInvoicePDF(doc, companySettings = {}) {
+function cleanPersonName(name) {
+  return String(name || '')
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .trim();
+}
+
+export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
   if (!doc) return;
 
-  const companyName = companySettings.company_name || 'CV. TELAGA ARTA BARAKA';
+  const companyName = companySettings.company_name || '-';
   const address = companySettings.address || '-';
-  const phone = companySettings.phone || '-';
+  const phone = companySettings.phone || '';
   const email = companySettings.email || '';
-  const city = companySettings.city || 'Jember';
-  const bankName = companySettings.bank_name || 'Bank BCA';
+  const city = companySettings.city || '';
+  const bankName = companySettings.bank_name || '-';
   const bankAccount = companySettings.bank_account || '-';
   const bankHolder = companySettings.bank_holder || companyName;
+  const sellerDisplayName =
+    cleanPersonName(directorName) ||
+    cleanPersonName(doc.seller_name) ||
+    cleanPersonName(companySettings.leader_name) ||
+    cleanPersonName(doc.signed_by) ||
+    '-';
 
   const items = doc.items || [];
   const weighing = doc.weighing_records || [];
@@ -503,8 +515,7 @@ export function printInvoicePDF(doc, companySettings = {}) {
       <div>
         <h1 class="brand-name">${escHtml(companyName)}</h1>
         <div class="brand-office-label">Kantor</div>
-        <div class="brand-info">${escHtml(address)}
-Tlp. ${escHtml(phone)}${email ? `\nEmail: ${escHtml(email)}` : ''}</div>
+        <div class="brand-info">${escHtml(address)}${phone ? `\nTlp. ${escHtml(phone)}` : ''}${email ? `\nEmail: ${escHtml(email)}` : ''}</div>
       </div>
     </div>
 
@@ -614,7 +625,7 @@ Tlp. ${escHtml(phone)}${email ? `\nEmail: ${escHtml(email)}` : ''}</div>
 
   <div class="sign-wrap">
     <div class="sign-box">
-      <div class="muted" style="margin-bottom:2px">${escHtml(city)}, ${escHtml(formatDateID(doc.doc_date))}</div>
+      <div class="muted" style="margin-bottom:2px">${city ? `${escHtml(city)}, ` : ''}${escHtml(formatDateID(doc.doc_date))}</div>
       <div class="sign-head">HORMAT KAMI</div>
       <div class="sign-space"></div>
       <div class="sign-name">${escHtml(doc.signed_by || doc.seller_name || companySettings.leader_name || 'Administrator')}</div>
@@ -647,9 +658,9 @@ Tlp. ${escHtml(phone)}${email ? `\nEmail: ${escHtml(email)}` : ''}</div>
       </div>
       <div class="party-card">
         <div class="party-role">Seller</div>
-        <div class="party-pic">${escHtml(doc.seller_name || doc.signed_by || companySettings.leader_name || '-')}</div>
+        <div class="party-pic">${escHtml(sellerDisplayName)}</div>
         <div class="party-co">${escHtml(companyName)}</div>
-        <div class="party-loc">${escHtml(city)}</div>
+        <div class="party-loc">${escHtml(city || address)}</div>
       </div>
     </div>
 

@@ -11,9 +11,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export default function SettingsPage() {
-  const { user, companySettings, setCompanySettings, refreshAuth } = useApp();
+  const { user, companySettings, setCompanySettings, loadSettings, refreshAuth } = useApp();
   const [form, setForm] = useState(companySettings);
   const [pwForm, setPwForm] = useState({ old_password: '', new_password: '' });
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   useEffect(() => {
     setForm(companySettings);
@@ -29,6 +33,7 @@ export default function SettingsPage() {
         successTitle: 'Pengaturan Disimpan',
       });
       if (updated) setCompanySettings(updated);
+      await loadSettings();
     } catch {
       // handled
     }

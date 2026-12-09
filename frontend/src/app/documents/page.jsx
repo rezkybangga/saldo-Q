@@ -198,8 +198,14 @@ function parseWeighingPaste(text) {
   return rows;
 }
 
+function cleanPersonName(name) {
+  return String(name || '')
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .trim();
+}
+
 export default function DocumentsPage() {
-  const { companySettings } = useApp();
+  const { companySettings, setCompanySettings, loadSettings } = useApp();
   const [documents, setDocuments] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [structuralMembers, setStructuralMembers] = useState([]);
@@ -214,10 +220,13 @@ export default function DocumentsPage() {
   const [showPasteWeighing, setShowPasteWeighing] = useState(false);
   const [pasteWeighText, setPasteWeighText] = useState('');
 
+  const defaultDirector = findDefaultDirector(structuralMembers);
+  const directorName = cleanPersonName(defaultDirector?.full_name || companySettings.leader_name || '');
+
   const createEmptyForm = useCallback(
     (type = 'INVOICE', presetStock = null) => {
       const defDirector = findDefaultDirector(structuralMembers);
-      const signerName = defDirector ? defDirector.full_name : companySettings.leader_name || 'Administrator';
+      const lockedDirectorName = cleanPersonName(defDirector?.full_name || companySettings.leader_name || 'Administrator');
       const signerTitle = defDirector ? defDirector.position_title : companySettings.leader_title || 'Direktur';
       const today = todayISO();
       return {
@@ -230,7 +239,7 @@ export default function DocumentsPage() {
         recipient_address: '',
         recipient_phone: '',
         purchaser_name: '',
-        seller_name: signerName,
+        seller_name: lockedDirectorName,
         status: 'TERKIRIM',
         subtotal: 0,
         dp1: 0,
@@ -240,7 +249,7 @@ export default function DocumentsPage() {
         payment_method: 'Transfer Bank',
         purpose: '',
         notes: type === 'INVOICE' ? 'TERIMA KASIH semoga tetap menjadi pelanggan kami.' : '',
-        signed_by: signerName,
+        signed_by: lockedDirectorName,
         signed_title: signerTitle,
         items: presetStock
           ? [
@@ -279,22 +288,24 @@ export default function DocumentsPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [docsData, contactData, structData, stkData, fleetData] = await Promise.all([
+      const [docsData, contactData, structData, stkData, fleetData, settingsData] = await Promise.all([
         apiFetch(`/api/documents?doc_type=${encodeURIComponent(filterType)}&q=${encodeURIComponent(search)}`),
         apiFetch('/api/contacts'),
         apiFetch('/api/structural?active_only=1'),
         apiFetch('/api/stock/items'),
         apiFetch('/api/fleet', { notifyError: false }),
+        apiFetch('/api/settings', { notifyError: false }),
       ]);
       setDocuments(docsData || []);
       setContacts(contactData || []);
       setStructuralMembers(structData || []);
       setStockItems(stkData || []);
       setFleetVehicles(fleetData?.vehicles || []);
+      if (settingsData) setCompanySettings(settingsData);
     } catch {
       // handled
     }
-  }, [filterType, search]);
+  }, [filterType, search, setCompanySettings]);
 
   useEffect(() => {
     loadAll();
@@ -317,6 +328,7 @@ export default function DocumentsPage() {
   }, [stockItems, createEmptyForm]);
 
   const openNew = (type) => {
+    loadSettings();
     setEditingId(null);
     setShowPasteWeighing(false);
     setPasteWeighText('');
@@ -325,10 +337,12 @@ export default function DocumentsPage() {
   };
 
   const openEdit = (doc) => {
+    loadSettings();
     setEditingId(doc.id);
     setShowPasteWeighing(false);
     setPasteWeighText('');
     const defDirector = findDefaultDirector(structuralMembers);
+    const lockedDirectorName = cleanPersonName(defDirector?.full_name || companySettings.leader_name || doc.seller_name || '');
     const matchedSigner = structuralMembers.find((m) => m.full_name === doc.signed_by) || defDirector;
     setForm({
       doc_type: doc.doc_type,
@@ -340,7 +354,7 @@ export default function DocumentsPage() {
       recipient_address: doc.recipient_address || '',
       recipient_phone: doc.recipient_phone || '',
       purchaser_name: doc.purchaser_name || '',
-      seller_name: doc.seller_name || doc.signed_by || defDirector?.full_name || companySettings.leader_name || '',
+      seller_name: lockedDirectorName,
       status: doc.status,
       subtotal: doc.subtotal,
       dp1: doc.dp1 || 0,
@@ -639,9 +653,12 @@ export default function DocumentsPage() {
         };
       });
 
+    const lockedSeller = directorName || cleanPersonName(form.seller_name);
+
     const payload = {
       ...form,
       doc_number: editingId ? (form.doc_number || '').trim() : '',
+      seller_name: lockedSeller,
       contact_id: form.contact_id ? Number(form.contact_id) : null,
       subtotal: computedSubtotal,
       dp1: Number(form.dp1 || 0),
@@ -823,7 +840,14 @@ export default function DocumentsPage() {
                       </TableCell>
                       <TableCell className="text-center">
                         <div className="inline-flex flex-wrap justify-center gap-1.5">
-                          <Button size="sm" variant="outline" onClick={() => setPreviewDoc(doc)}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              loadSettings();
+                              setPreviewDoc(doc);
+                            }}
+                          >
                             <Printer className="h-3.5 w-3.5" />
                             Pratinjau / PDF
                           </Button>
@@ -864,7 +888,7 @@ export default function DocumentsPage() {
                   Pratinjau {previewDoc.doc_type} — <span className="font-mono text-blue-900">{previewDoc.doc_number}</span>
                 </div>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => printInvoicePDF(previewDoc, companySettings)}>
+                  <Button size="sm" onClick={() => printInvoicePDF(previewDoc, companySettings, directorName)}>
                     <Printer className="h-4 w-4" />
                     Cetak / Simpan PDF
                   </Button>
@@ -882,11 +906,18 @@ export default function DocumentsPage() {
                   </div>
                   <div>
                     <h2 className="text-lg font-black uppercase tracking-wide text-slate-900">
-                      {companySettings.company_name || 'CV. TELAGA ARTA BARAKA'}
+                      {companySettings.company_name || '-'}
                     </h2>
                     <div className="text-[11px] font-bold uppercase tracking-wider text-blue-900">Kantor</div>
-                    <p className="text-xs text-slate-600 whitespace-pre-line">{companySettings.address}</p>
-                    <p className="text-xs text-slate-600">Tlp. {companySettings.phone}</p>
+                    <p className="text-xs text-slate-600 whitespace-pre-line">
+                      {companySettings.address || '-'}
+                    </p>
+                    {companySettings.phone && (
+                      <p className="text-xs text-slate-600">Tlp. {companySettings.phone}</p>
+                    )}
+                    {companySettings.email && (
+                      <p className="text-xs text-slate-600">Email: {companySettings.email}</p>
+                    )}
                   </div>
                 </div>
 
@@ -976,13 +1007,13 @@ export default function DocumentsPage() {
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1">
                     <div className="font-semibold text-slate-600">
-                      Pembayaran dapat di Transfer ke {companySettings.bank_name || 'Bank BCA'} :
+                      Pembayaran dapat di Transfer ke {companySettings.bank_name || '-'} :
                     </div>
                     <div className="font-mono text-base font-black tracking-wider text-blue-900">
-                      {companySettings.bank_account}
+                      {companySettings.bank_account || '-'}
                     </div>
                     <div className="font-extrabold uppercase text-slate-900">
-                      A.n {companySettings.bank_holder || companySettings.company_name}
+                      A.n {companySettings.bank_holder || companySettings.company_name || '-'}
                     </div>
                   </div>
                 </div>
@@ -1066,9 +1097,11 @@ export default function DocumentsPage() {
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                       <div className="text-[10px] font-extrabold uppercase text-blue-900">Seller</div>
-                      <div className="font-bold">{previewDoc.seller_name || previewDoc.signed_by}</div>
-                      <div className="font-black uppercase">{companySettings.company_name}</div>
-                      <div className="text-slate-600">{companySettings.city}</div>
+                      <div className="font-bold">
+                        {directorName || cleanPersonName(previewDoc.seller_name) || cleanPersonName(previewDoc.signed_by) || '-'}
+                      </div>
+                      <div className="font-black uppercase">{companySettings.company_name || '-'}</div>
+                      <div className="text-slate-600">{companySettings.city || companySettings.address || ''}</div>
                     </div>
                   </div>
 
@@ -1117,7 +1150,8 @@ export default function DocumentsPage() {
               <div className="flex justify-end pt-4">
                 <div className="text-center text-xs w-52">
                   <div className="text-slate-500">
-                    {companySettings.city || 'Jember'}, {formatDateID(previewDoc.doc_date)}
+                    {companySettings.city ? `${companySettings.city}, ` : ''}
+                    {formatDateID(previewDoc.doc_date)}
                   </div>
                   <div className="font-extrabold uppercase tracking-wide mt-0.5">HORMAT KAMI</div>
                   <div className="mt-14 border-t border-slate-900 pt-1 font-black uppercase">
@@ -1608,27 +1642,39 @@ export default function DocumentsPage() {
               </div>
             </div>
 
-            {/* Seller & TTD Hormat Kami (Dropdown dari Data Struktural, default Direktur) */}
+            {/* Ringkasan Kop Alamat & Rekening (Otomatis dari Pengaturan Usaha & Akun) */}
+            <div className="rounded-xl border bg-muted/30 p-3 text-xs grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Alamat Kantor (Pengaturan Usaha &amp; Akun)
+                </div>
+                <div className="font-semibold text-foreground">{companySettings.company_name || '-'}</div>
+                <div className="text-muted-foreground">{companySettings.address || '-'}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Rekening Pembayaran (Pengaturan Usaha &amp; Akun)
+                </div>
+                <div className="font-semibold text-foreground">
+                  {companySettings.bank_name || '-'} &bull;{' '}
+                  <span className="font-mono">{companySettings.bank_account || '-'}</span>
+                </div>
+                <div className="text-muted-foreground">
+                  A.n {companySettings.bank_holder || companySettings.company_name || '-'}
+                </div>
+              </div>
+            </div>
+
+            {/* Seller (Otomatis Terkunci Nama Direktur) & TTD Hormat Kami */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Nama Seller (Data Penimbangan)</Label>
-                <select
-                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-                  value={form.seller_name}
-                  onChange={(e) => setForm({ ...form, seller_name: e.target.value })}
-                >
-                  {structuralMembers.length === 0 && !form.seller_name && (
-                    <option value="">-- Belum ada data struktural --</option>
-                  )}
-                  {form.seller_name && !structuralMembers.some((m) => m.full_name === form.seller_name) && (
-                    <option value={form.seller_name}>{form.seller_name}</option>
-                  )}
-                  {structuralMembers.map((m) => (
-                    <option key={m.id} value={m.full_name}>
-                      {m.full_name} ({m.position_title})
-                    </option>
-                  ))}
-                </select>
+                <Label>Nama Seller (Data Penimbangan — Otomatis Direktur)</Label>
+                <Input
+                  readOnly
+                  disabled
+                  className="bg-muted/60 font-semibold text-foreground cursor-not-allowed opacity-90"
+                  value={directorName || cleanPersonName(form.seller_name) || '-'}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>TTD Hormat Kami</Label>
