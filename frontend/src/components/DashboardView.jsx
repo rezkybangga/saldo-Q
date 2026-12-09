@@ -197,7 +197,7 @@ export function DashboardView() {
             <CardContent className="p-4 space-y-1">
               <MapPin className="h-5 w-5 text-sky-600 dark:text-sky-400" />
               <div className="text-xl font-extrabold tabular-nums">{summary.total_contacts}</div>
-              <div className="text-xs font-bold">Relasi &amp; Maps</div>
+              <div className="text-xs font-bold">Data Customer</div>
               <div className="text-[11px] text-muted-foreground">Pelanggan &amp; Vendor</div>
             </CardContent>
           </Card>

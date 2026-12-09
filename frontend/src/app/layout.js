@@ -13,7 +13,7 @@ const inter = Inter({
 export const metadata = {
   title: 'Saldo-Q — CV Telaga Arta Baraka',
   description:
-    'Sistem Manajemen Bisnis, Akuntansi, Stok Koral & Timbangan, Armada Truk & Driver, Relasi Maps, Dokumen & e-Surat.',
+    'Sistem Manajemen Bisnis, Akuntansi, Stok Koral & Timbangan, Armada Truk & Driver, Data Customer, Dokumen & e-Surat.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,

@@ -34,7 +34,7 @@ export const MENU_DEFINITIONS = [
   { id: 'fleet', href: '/fleet', label: 'Armada & Driver', desc: 'Truk NOPOL & Status Kirim', icon: Truck, section: 'main' },
   { id: 'deliveries', href: '/deliveries', label: 'Data Pengiriman', desc: 'Rekap Material, Plat & Ritase', icon: ClipboardList, section: 'main' },
   { id: 'documents', href: '/documents', label: 'Nota & Invoice', desc: 'Invoice, Nota & Kwitansi', icon: FileSpreadsheet, section: 'main' },
-  { id: 'contacts', href: '/contacts', label: 'Relasi & Maps', desc: 'Pelanggan, Vendor, Instansi', icon: MapPin, section: 'main' },
+  { id: 'contacts', href: '/contacts', label: 'Data Customer', desc: 'Customer, Vendor, Instansi & Maps', icon: MapPin, section: 'main' },
   { id: 'gallery', href: '/gallery', label: 'Gallery Kerja', desc: 'Bukti Foto & Deskripsi', icon: Images, section: 'main' },
   { id: 'esurat', href: '/esurat', label: 'e-Surat', desc: 'Jalan, Penawaran, PKS', icon: MailCheck, section: 'main' },
   { id: 'assets', href: '/assets', label: 'Aset Perusahaan', desc: 'Kendaraan, Mesin & Surat', icon: Package, section: 'main' },

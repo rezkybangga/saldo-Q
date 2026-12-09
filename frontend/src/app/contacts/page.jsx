@@ -278,9 +278,9 @@ export default function ContactsPage() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">Data Relasi &amp; Peta Maps</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight">Data Customer</h1>
             <p className="text-sm text-muted-foreground">
-              Kelola Pelanggan, Vendor, Instansi, kategori baru, dan pin lokasi Maps interaktif.
+              Kelola data customer, vendor, instansi, kategori baru, dan pin lokasi Maps interaktif.
             </p>
           </div>
           <div className="flex gap-2">
@@ -290,7 +290,7 @@ export default function ContactsPage() {
             </Button>
             <Button size="sm" onClick={openNew}>
               <Plus className="h-4 w-4" />
-              Tambah Relasi
+              Tambah Customer
             </Button>
           </div>
         </div>
@@ -320,7 +320,7 @@ export default function ContactsPage() {
           <CardContent className="p-4 space-y-4">
             <Input
               className="max-w-sm"
-              placeholder="Cari nama relasi, PIC, nomor HP, alamat..."
+              placeholder="Cari nama customer, PIC, nomor HP, alamat..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -338,7 +338,7 @@ export default function ContactsPage() {
                 {contacts.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="h-28 text-center text-muted-foreground">
-                      Belum ada data relasi / pelanggan.
+                      Belum ada data customer.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -397,7 +397,7 @@ export default function ContactsPage() {
       <Dialog open={showContactModal} onOpenChange={setShowContactModal}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Edit Data Relasi' : 'Tambah Relasi Baru'}</DialogTitle>
+            <DialogTitle>{editingId ? 'Edit Data Customer' : 'Tambah Customer Baru'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={saveContact} className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -474,7 +474,7 @@ export default function ContactsPage() {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setShowContactModal(false)}>Batal</Button>
-              <Button type="submit">Simpan Relasi</Button>
+              <Button type="submit">Simpan Customer</Button>
             </div>
           </form>
         </DialogContent>
@@ -483,7 +483,7 @@ export default function ContactsPage() {
       {/* Categories Modal */}
       <Dialog open={showCatModal} onOpenChange={setShowCatModal}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Kelola Kategori Relasi</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Kelola Kategori Customer</DialogTitle></DialogHeader>
           <form onSubmit={saveCategory} className="space-y-3">
             <div className="grid grid-cols-4 gap-2">
               <div className="col-span-3 space-y-1">

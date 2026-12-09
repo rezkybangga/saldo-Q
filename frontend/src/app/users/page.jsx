@@ -20,7 +20,7 @@ const MENU_OPTIONS = [
   { id: 'stock', label: 'Stok Barang & Timbangan' },
   { id: 'fleet', label: 'Armada Truk & Driver' },
   { id: 'deliveries', label: 'Data Pengiriman Material' },
-  { id: 'contacts', label: 'Relasi & Maps' },
+  { id: 'contacts', label: 'Data Customer' },
   { id: 'documents', label: 'Nota, Invoice & Kwitansi' },
   { id: 'gallery', label: 'Gallery Pengerjaan' },
   { id: 'esurat', label: 'e-Surat Digital' },

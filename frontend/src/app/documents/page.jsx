@@ -1302,7 +1302,7 @@ export default function DocumentsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Pilih Relasi Pelanggan</Label>
+                <Label>Pilih Data Customer</Label>
                 <select
                   className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
                   value={form.contact_id}
