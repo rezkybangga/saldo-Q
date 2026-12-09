@@ -1,4 +1,5 @@
 import { formatDateID, formatNumberID, formatRupiah, terbilang } from './format';
+import { COMPANY_LOGO_DATA_URI } from './companyLogoData';
 
 function escHtml(v) {
   return String(v ?? '')
@@ -161,25 +162,17 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
     }
     .brand-wrap {
       display: flex;
-      align-items: flex-start;
-      gap: 13px;
-      max-width: 58%;
-    }
-    .monogram {
-      width: 40px;
-      height: 40px;
-      flex-shrink: 0;
-      background: #1b365d;
-      border-bottom: 3px solid #0d9488;
-      color: #ffffff;
-      display: flex;
       align-items: center;
-      justify-content: center;
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: 0.8px;
-      border-radius: 3px;
-      margin-top: 2px;
+      gap: 14px;
+      max-width: 60%;
+    }
+    .company-logo {
+      height: 60px;
+      width: auto;
+      max-width: 132px;
+      object-fit: contain;
+      display: block;
+      flex-shrink: 0;
     }
     .company-name {
       margin: 0;
@@ -596,7 +589,7 @@ export function printInvoicePDF(doc, companySettings = {}, directorName = '') {
   <!-- HALAMAN 1: INVOICE / NOTA / KWITANSI -->
   <div class="letterhead">
     <div class="brand-wrap">
-      <div class="monogram">${escHtml(initials)}</div>
+      <img src="${COMPANY_LOGO_DATA_URI}" alt="${escHtml(companyName)}" class="company-logo" />
       <div>
         <h1 class="company-name">${escHtml(companyName)}</h1>
         ${tagline ? `<div class="company-tag">${escHtml(tagline)}</div>` : ''}

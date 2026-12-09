@@ -931,10 +931,12 @@ export default function DocumentsPage() {
               <div className="p-6 sm:p-10 space-y-7">
               {/* Letterhead */}
               <div className="flex flex-wrap items-start justify-between gap-6 border-b-[1.5px] border-[#1b365d] pb-6">
-                <div className="flex items-start gap-3.5 max-w-md">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#1b365d] border-b-[3px] border-teal-500 text-sm font-bold tracking-wider text-white mt-0.5">
-                    {getCompanyInitials(companySettings.company_name)}
-                  </div>
+                <div className="flex items-center gap-4 max-w-lg">
+                  <img
+                    src="/images/company-logo.png"
+                    alt={companySettings.company_name || 'Logo Perusahaan'}
+                    className="h-14 w-auto max-w-[132px] shrink-0 object-contain"
+                  />
                   <div>
                     <h2 className="text-base font-bold uppercase tracking-wide text-[#1b365d] leading-snug">
                       {companySettings.company_name || '-'}
