@@ -52,7 +52,7 @@ func (a *App) CreateContactCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Color == "" {
-		req.Color = "#6366f1"
+		req.Color = "building"
 	}
 
 	id, err := a.Store.InsertAndGetID(

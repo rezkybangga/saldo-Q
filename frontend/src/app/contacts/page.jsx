@@ -1,7 +1,23 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Crosshair, Edit3, ExternalLink, MapPin, Plus, Tag, Trash2 } from 'lucide-react';
+import {
+  Briefcase,
+  Building2,
+  Crosshair,
+  Edit3,
+  ExternalLink,
+  Factory,
+  HardHat,
+  Landmark,
+  MapPin,
+  Plus,
+  Store,
+  Tag,
+  Trash2,
+  Truck,
+  UserRound,
+} from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { extractCoordsFromMapsUrl } from '@/lib/format';
 import { ProtectedPage } from '@/components/ProtectedPage';
@@ -13,6 +29,34 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
+const CATEGORY_ICONS = [
+  { key: 'building', label: 'Perusahaan', icon: Building2 },
+  { key: 'hard-hat', label: 'Kontraktor', icon: HardHat },
+  { key: 'factory', label: 'Pabrik / AMP', icon: Factory },
+  { key: 'truck', label: 'Ekspedisi', icon: Truck },
+  { key: 'landmark', label: 'Instansi', icon: Landmark },
+  { key: 'store', label: 'Toko / Retail', icon: Store },
+  { key: 'briefcase', label: 'Vendor / Mitra', icon: Briefcase },
+  { key: 'user', label: 'Perorangan', icon: UserRound },
+];
+
+function getCategoryIconComponent(marker, name = '') {
+  const byKey = CATEGORY_ICONS.find((item) => item.key === marker);
+  if (byKey) return byKey.icon;
+
+  // Smart fallback for legacy hex values already saved in DB
+  const lower = String(name || '').toLowerCase();
+  if (/vendor|supplier|mitra/.test(lower)) return Briefcase;
+  if (/instansi|dinas|pemerintah|pupr/.test(lower)) return Landmark;
+  if (/proyek|kontraktor|konstruksi/.test(lower)) return HardHat;
+  if (/pabrik|amp|batching|mix/.test(lower)) return Factory;
+  if (/ekspedisi|armada|truk|logistik/.test(lower)) return Truck;
+  if (/toko|bangunan|retail/.test(lower)) return Store;
+  if (/perorangan|pribadi|individu/.test(lower)) return UserRound;
+  if (/pelanggan|customer|pt|cv/.test(lower)) return Building2;
+  return Tag;
+}
+
 export default function ContactsPage() {
   const [categories, setCategories] = useState([]);
   const [contacts, setContacts] = useState([]);
@@ -22,7 +66,7 @@ export default function ContactsPage() {
   const [showContactModal, setShowContactModal] = useState(false);
   const [showCatModal, setShowCatModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [catForm, setCatForm] = useState({ name: '', color: '#0d9468' });
+  const [catForm, setCatForm] = useState({ name: '', color: 'building' });
 
   const [form, setForm] = useState({
     category_id: '',
@@ -251,7 +295,7 @@ export default function ContactsPage() {
         notifySuccess: true,
         successTitle: 'Kategori Ditambahkan',
       });
-      setCatForm({ name: '', color: '#0d9468' });
+      setCatForm({ name: '', color: 'building' });
       await loadAll();
     } catch {
       // handled
@@ -313,18 +357,24 @@ export default function ContactsPage() {
           >
             Semua ({contacts.length})
           </Button>
-          {categories.map((cat) => (
-            <Button
-              key={cat.id}
-              size="sm"
-              variant={String(filterCatId) === String(cat.id) ? 'default' : 'outline'}
-              onClick={() => setFilterCatId(String(cat.id))}
-            >
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
-              {cat.name}
-              <span className="text-[11px] opacity-70">({cat.usage_count || 0})</span>
-            </Button>
-          ))}
+          {categories.map((cat) => {
+            const CatIcon = getCategoryIconComponent(cat.color, cat.name);
+            return (
+              <Button
+                key={cat.id}
+                size="sm"
+                variant={String(filterCatId) === String(cat.id) ? 'default' : 'outline'}
+                onClick={() => setFilterCatId(String(cat.id))}
+                className="gap-1.5"
+              >
+                <CatIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{cat.name}</span>
+                <span className="rounded-full bg-background/20 px-1.5 py-0.2 text-[10px] font-bold opacity-80">
+                  {cat.usage_count || 0}
+                </span>
+              </Button>
+            );
+          })}
         </div>
 
         <Card>
@@ -353,18 +403,17 @@ export default function ContactsPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  contacts.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell>
-                        <div className="font-bold">{c.name}</div>
-                        <Badge
-                          variant="outline"
-                          className="mt-1"
-                          style={{ borderColor: c.category_color, color: c.category_color }}
-                        >
-                          {c.category_name}
-                        </Badge>
-                      </TableCell>
+                  contacts.map((c) => {
+                    const CatIcon = getCategoryIconComponent(c.category_color, c.category_name);
+                    return (
+                      <TableRow key={c.id}>
+                        <TableCell>
+                          <div className="font-bold">{c.name}</div>
+                          <span className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-muted/45 px-2 py-0.5 text-[11px] font-semibold text-foreground/85">
+                            <CatIcon className="h-3 w-3 text-muted-foreground" />
+                            {c.category_name}
+                          </span>
+                        </TableCell>
                       <TableCell className="text-xs">
                         <div className="font-semibold">{c.phone}</div>
                         {c.pic_name && <div className="text-muted-foreground">PIC: {c.pic_name}</div>}
@@ -396,7 +445,8 @@ export default function ContactsPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
@@ -496,27 +546,43 @@ export default function ContactsPage() {
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Kelola Kategori Customer</DialogTitle></DialogHeader>
           <form onSubmit={saveCategory} className="space-y-3">
-            <div className="grid grid-cols-4 gap-2">
-              <div className="col-span-3 space-y-1">
-                <Label>Nama Kategori Baru</Label>
-                <Input
-                  placeholder="Contoh: Kontraktor / Proyek"
-                  value={catForm.name}
-                  onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Warna</Label>
-                <Input
-                  type="color"
-                  className="h-10 p-1"
-                  value={catForm.color}
-                  onChange={(e) => setCatForm({ ...catForm, color: e.target.value })}
-                />
+            <div className="space-y-1.5">
+              <Label>Nama Kategori Baru</Label>
+              <Input
+                placeholder="Contoh: Kontraktor / Proyek"
+                value={catForm.name}
+                onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Pilih Ikon Penanda Kategori</Label>
+              <div className="grid grid-cols-4 gap-2">
+                {CATEGORY_ICONS.map((item) => {
+                  const IconComp = item.icon;
+                  const active = catForm.color === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setCatForm({ ...catForm, color: item.key })}
+                      className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-[11px] font-semibold transition ${
+                        active
+                          ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30'
+                          : 'border-border bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                      }`}
+                    >
+                      <IconComp className="h-4 w-4" />
+                      <span className="truncate max-w-full">{item.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <Button type="submit" className="w-full">Tambah Kategori</Button>
+            <Button type="submit" className="w-full">
+              <Plus className="h-4 w-4" />
+              Tambah Kategori
+            </Button>
           </form>
           <div className="space-y-2 pt-2 max-h-64 overflow-y-auto">
             {categories.length === 0 ? (
@@ -526,10 +592,13 @@ export default function ContactsPage() {
             ) : (
               categories.map((cat) => {
                 const used = Number(cat.usage_count || 0);
+                const CatIcon = getCategoryIconComponent(cat.color, cat.name);
                 return (
                   <div key={cat.id} className="flex items-center justify-between rounded-xl border p-2.5 text-sm">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} />
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-foreground/80">
+                        <CatIcon className="h-4 w-4" />
+                      </div>
                       <div className="min-w-0">
                         <div className="font-semibold truncate">{cat.name}</div>
                         <div className="text-[11px] text-muted-foreground">

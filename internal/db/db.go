@@ -490,9 +490,9 @@ func seedDefaultContactCategories(s *Store) error {
 		name  string
 		color string
 	}{
-		{"Pelanggan", "#2563eb"},
-		{"Vendor", "#d97706"},
-		{"Instansi", "#059669"},
+		{"Pelanggan", "building"},
+		{"Vendor", "briefcase"},
+		{"Instansi", "landmark"},
 	}
 	for _, d := range defaults {
 		if _, err := s.Conn.Exec(
