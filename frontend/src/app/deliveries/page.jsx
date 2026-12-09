@@ -46,8 +46,35 @@ function parseQtyInput(val) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+function getCurrentMonthRange() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+  const monthNames = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+  return {
+    start: `${y}-${m}-01`,
+    end: `${y}-${m}-${lastDay}`,
+    label: `${monthNames[now.getMonth()]} ${y}`,
+    monthKey: `${y}-${m}`,
+  };
+}
+
 const EMPTY_FORM = {
-  delivery_date: '2026-08-01',
+  delivery_date: '',
   description: '',
   plate_number: '',
   unit: 'TON',
@@ -104,8 +131,9 @@ const MATERIAL_CONFIG = [
 export default function DeliveriesPage() {
   const { companySettings } = useApp();
 
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [liveMonth, setLiveMonth] = useState(() => getCurrentMonthRange());
+  const [startDate, setStartDate] = useState(() => getCurrentMonthRange().start);
+  const [endDate, setEndDate] = useState(() => getCurrentMonthRange().end);
   const [filterMaterial, setFilterMaterial] = useState('');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'matrix'
@@ -133,22 +161,46 @@ export default function DeliveriesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
 
-  const activePeriodLabel =
-    startDate && endDate
-      ? startDate === endDate
-        ? formatDateID(startDate)
-        : `${formatDateID(startDate)} s/d ${formatDateID(endDate)}`
-      : startDate
-      ? `Mulai ${formatDateID(startDate)}`
-      : endDate
-      ? `s/d ${formatDateID(endDate)}`
-      : 'Semua Tanggal';
+  const isLiveCurrentMonth = startDate === liveMonth.start && endDate === liveMonth.end;
+
+  // Live monthly rollover: if the calendar month changes while page is open, automatically switch to the new month
+  useEffect(() => {
+    const syncLiveMonth = () => {
+      const current = getCurrentMonthRange();
+      setLiveMonth((prev) => {
+        if (prev.monthKey === current.monthKey) return prev;
+        setStartDate((curStart) => (curStart === prev.start ? current.start : curStart));
+        setEndDate((curEnd) => (curEnd === prev.end ? current.end : curEnd));
+        return current;
+      });
+    };
+    const timer = setInterval(syncLiveMonth, 60000);
+    window.addEventListener('focus', syncLiveMonth);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', syncLiveMonth);
+    };
+  }, []);
+
+  const activePeriodLabel = isLiveCurrentMonth
+    ? liveMonth.label
+    : startDate && endDate
+    ? startDate === endDate
+      ? formatDateID(startDate)
+      : `${formatDateID(startDate)} s/d ${formatDateID(endDate)}`
+    : startDate
+    ? `Mulai ${formatDateID(startDate)}`
+    : endDate
+    ? `s/d ${formatDateID(endDate)}`
+    : liveMonth.label;
 
   const loadDeliveries = useCallback(async () => {
     try {
       const params = new URLSearchParams();
-      if (startDate) params.set('start_date', startDate);
-      if (endDate) params.set('end_date', endDate);
+      const effectiveStart = startDate || (!endDate ? liveMonth.start : '');
+      const effectiveEnd = endDate || (!startDate ? liveMonth.end : '');
+      if (effectiveStart) params.set('start_date', effectiveStart);
+      if (effectiveEnd) params.set('end_date', effectiveEnd);
       if (filterMaterial) params.set('material', filterMaterial);
       if (search) params.set('q', search);
 
@@ -160,7 +212,7 @@ export default function DeliveriesPage() {
     } catch {
       // handled
     }
-  }, [startDate, endDate, filterMaterial, search]);
+  }, [startDate, endDate, liveMonth.start, liveMonth.end, filterMaterial, search]);
 
   useEffect(() => {
     loadDeliveries();
@@ -184,7 +236,7 @@ export default function DeliveriesPage() {
     setEditingItem(null);
     setForm({
       ...EMPTY_FORM,
-      delivery_date: startDate || todayISO(),
+      delivery_date: isLiveCurrentMonth ? todayISO() : startDate || todayISO(),
     });
     setModalOpen(true);
   };
@@ -369,36 +421,46 @@ export default function DeliveriesPage() {
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant={isLiveCurrentMonth ? 'default' : 'outline'}
                 className="h-9 text-xs"
                 onClick={() => {
-                  const now = new Date();
-                  const y = now.getFullYear();
-                  const m = String(now.getMonth() + 1).padStart(2, '0');
-                  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
-                  setStartDate(`${y}-${m}-01`);
-                  setEndDate(`${y}-${m}-${lastDay}`);
+                  const current = getCurrentMonthRange();
+                  setLiveMonth(current);
+                  setStartDate(current.start);
+                  setEndDate(current.end);
                 }}
               >
-                Bulan Ini
+                Bulan Ini (Live)
               </Button>
-              {(startDate || endDate) && (
+              {!isLiveCurrentMonth && (
                 <Button
                   size="sm"
                   variant="ghost"
                   className="h-9 text-xs text-muted-foreground"
                   onClick={() => {
-                    setStartDate('');
-                    setEndDate('');
+                    const current = getCurrentMonthRange();
+                    setLiveMonth(current);
+                    setStartDate(current.start);
+                    setEndDate(current.end);
                   }}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Reset
+                  Kembali ke Bulan Ini
                 </Button>
               )}
             </div>
-            <div className="text-xs font-semibold text-muted-foreground tabular-nums">
-              Periode: <strong className="text-foreground">{activePeriodLabel}</strong> &bull; {items.length} ritase
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground tabular-nums">
+              {isLiveCurrentMonth ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Per Bulan: {liveMonth.label}
+                </span>
+              ) : (
+                <span>
+                  Filter Periode: <strong className="text-foreground">{activePeriodLabel}</strong>
+                </span>
+              )}
+              <span>&bull; {items.length} ritase</span>
             </div>
           </CardContent>
         </Card>
@@ -554,10 +616,13 @@ export default function DeliveriesPage() {
                             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
                               <ClipboardList className="h-5 w-5" />
                             </div>
-                            <div className="text-sm font-bold">Belum ada data pengiriman</div>
+                            <div className="text-sm font-bold">
+                              Belum ada data pengiriman pada {activePeriodLabel}
+                            </div>
                             <p className="text-xs text-muted-foreground">
-                              Klik <strong>+ Catat Pengiriman</strong> untuk menambahkan catatan pengiriman pada
-                              periode ini.
+                              Tampilan default menampilkan pengiriman bulan berjalan secara live. Untuk melihat data
+                              bulan sebelumnya, silakan pilih rentang <strong>Periode Tanggal</strong> di atas, atau
+                              klik <strong>+ Catat Pengiriman</strong>.
                             </p>
                           </div>
                         </td>
@@ -825,7 +890,8 @@ export default function DeliveriesPage() {
                     {items.length === 0 ? (
                       <tr>
                         <td colSpan={10} className="px-4 py-12 text-center text-muted-foreground">
-                          Belum ada catatan pengiriman pada periode ini.
+                          Belum ada catatan pengiriman pada <strong>{activePeriodLabel}</strong>. Gunakan filter{' '}
+                          <strong>Periode Tanggal</strong> di atas untuk melihat data bulan sebelumnya.
                         </td>
                       </tr>
                     ) : (
