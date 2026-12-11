@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
+  Calendar,
   CheckCircle2,
   ClipboardPaste,
   Edit3,
@@ -9,11 +11,13 @@ import {
   Printer,
   RefreshCw,
   Scale,
+  Search,
   Trash2,
 } from 'lucide-react';
 import { apiFetch, notifyAlert } from '@/lib/api';
 import { formatDateID, formatNumberID, formatRupiah, terbilang, todayISO } from '@/lib/format';
 import { printInvoicePDF } from '@/lib/invoicePdfPrint';
+import { AppLoader } from '@/components/AppLoader';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +27,33 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+const DOC_TYPE_META = {
+  NOTA: {
+    title: 'Nota Penjualan',
+    badge: 'Nota',
+    desc: 'Pencatatan dan cetak Nota penjualan tunai maupun kredit per periode tanggal.',
+    createLabel: 'Buat Nota',
+    buttonVariant: 'default',
+    emptyText: 'Belum ada data Nota pada periode ini.',
+  },
+  KWITANSI: {
+    title: 'Kwitansi Pembayaran',
+    badge: 'Kwitansi',
+    desc: 'Tanda bukti resmi penerimaan pembayaran (Kwitansi) perusahaan per periode tanggal.',
+    createLabel: 'Buat Kwitansi',
+    buttonVariant: 'success',
+    emptyText: 'Belum ada data Kwitansi pada periode ini.',
+  },
+  INVOICE: {
+    title: 'Invoice Penjualan',
+    badge: 'Invoice',
+    desc: 'Invoice korporat lengkap dengan DP 1/DP 2, Disc/Retur, Lampiran Data Penimbangan, & cetak PDF profesional.',
+    createLabel: 'Buat Invoice',
+    buttonVariant: 'default',
+    emptyText: 'Belum ada data Invoice pada periode ini.',
+  },
+};
 
 function parseNumID(val) {
   if (val === null || val === undefined || val === '' || val === '-') return 0;
@@ -219,14 +249,20 @@ function getCompanyInitials(companyName) {
   return 'SQ';
 }
 
-export default function DocumentsPage() {
+function DocumentsPageContent() {
+  const searchParams = useSearchParams();
+  const rawType = (searchParams.get('type') || '').toUpperCase();
+  const activeDocType = ['NOTA', 'KWITANSI', 'INVOICE'].includes(rawType) ? rawType : 'INVOICE';
+  const typeMeta = DOC_TYPE_META[activeDocType];
+
   const { companySettings, setCompanySettings, loadSettings } = useApp();
   const [documents, setDocuments] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [structuralMembers, setStructuralMembers] = useState([]);
   const [stockItems, setStockItems] = useState([]);
   const [fleetVehicles, setFleetVehicles] = useState([]);
-  const [filterType, setFilterType] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [search, setSearch] = useState('');
 
   const [showForm, setShowForm] = useState(false);
@@ -303,8 +339,14 @@ export default function DocumentsPage() {
 
   const loadAll = useCallback(async () => {
     try {
+      const params = new URLSearchParams();
+      params.set('doc_type', activeDocType);
+      if (search.trim()) params.set('q', search.trim());
+      if (startDate) params.set('start_date', startDate);
+      if (endDate) params.set('end_date', endDate);
+
       const [docsData, contactData, structData, stkData, fleetData, settingsData] = await Promise.all([
-        apiFetch(`/api/documents?doc_type=${encodeURIComponent(filterType)}&q=${encodeURIComponent(search)}`),
+        apiFetch(`/api/documents?${params.toString()}`),
         apiFetch('/api/contacts'),
         apiFetch('/api/structural?active_only=1'),
         apiFetch('/api/stock/items'),
@@ -320,7 +362,12 @@ export default function DocumentsPage() {
     } catch {
       // handled
     }
-  }, [filterType, search, setCompanySettings]);
+  }, [activeDocType, search, startDate, endDate, setCompanySettings]);
+
+  const filteredTotalAmount = useMemo(
+    () => documents.reduce((acc, doc) => acc + (Number(doc.total) || 0), 0),
+    [documents]
+  );
 
   useEffect(() => {
     loadAll();
@@ -337,7 +384,7 @@ export default function DocumentsPage() {
         setEditingId(null);
         setForm(createEmptyForm('INVOICE', found));
         setShowForm(true);
-        window.history.replaceState({}, '', window.location.pathname);
+        window.history.replaceState({}, '', '/documents?type=INVOICE');
       }
     }
   }, [stockItems, createEmptyForm]);
@@ -744,44 +791,106 @@ export default function DocumentsPage() {
       <div className="space-y-5">
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">Nota, Invoice &amp; Kwitansi</h1>
-            <p className="text-sm text-muted-foreground">
-              Invoice korporat lengkap dengan DP 1/DP 2, Disc/Retur, Lampiran Data Penimbangan, &amp; cetak PDF profesional.
-            </p>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">Menu Penjualan</div>
+            <h1 className="text-2xl font-extrabold tracking-tight">{typeMeta.title}</h1>
+            <p className="text-sm text-muted-foreground">{typeMeta.desc}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => openNew('NOTA')}>
+            <Button variant={typeMeta.buttonVariant} size="sm" onClick={() => openNew(activeDocType)}>
               <Plus className="h-4 w-4" />
-              Buat Nota
-            </Button>
-            <Button size="sm" onClick={() => openNew('INVOICE')}>
-              <Plus className="h-4 w-4" />
-              Buat Invoice
-            </Button>
-            <Button variant="success" size="sm" onClick={() => openNew('KWITANSI')}>
-              <Plus className="h-4 w-4" />
-              Buat Kwitansi
+              {typeMeta.createLabel}
             </Button>
           </div>
         </div>
 
-        <Tabs value={filterType || 'ALL'} onValueChange={(v) => setFilterType(v === 'ALL' ? '' : v)} className="no-print">
-          <TabsList>
-            <TabsTrigger value="ALL">Semua Dokumen</TabsTrigger>
-            <TabsTrigger value="NOTA">Nota</TabsTrigger>
-            <TabsTrigger value="INVOICE">Invoice</TabsTrigger>
-            <TabsTrigger value="KWITANSI">Kwitansi</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {/* Filter Periode Tanggal */}
+        <Card className="no-print">
+          <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground mr-1">
+                <Calendar className="h-4 w-4 text-primary" />
+                Periode Tanggal:
+              </div>
+              <Input
+                type="date"
+                className="w-40 h-9"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                aria-label="Dari Tanggal"
+              />
+              <span className="text-xs font-semibold text-muted-foreground">s/d</span>
+              <Input
+                type="date"
+                className="w-40 h-9"
+                min={startDate || undefined}
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                aria-label="Hingga Tanggal"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 text-xs"
+                onClick={() => {
+                  const d = todayISO();
+                  setStartDate(d);
+                  setEndDate(d);
+                }}
+              >
+                Hari Ini
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 text-xs"
+                onClick={() => {
+                  const now = new Date();
+                  const y = now.getFullYear();
+                  const m = String(now.getMonth() + 1).padStart(2, '0');
+                  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+                  setStartDate(`${y}-${m}-01`);
+                  setEndDate(`${y}-${m}-${lastDay}`);
+                }}
+              >
+                Bulan Ini
+              </Button>
+              {(startDate || endDate) && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-9 text-xs text-muted-foreground"
+                  onClick={() => {
+                    setStartDate('');
+                    setEndDate('');
+                  }}
+                >
+                  Semua
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <Badge variant="outline" className="font-semibold">
+                {documents.length} {typeMeta.badge}
+              </Badge>
+              <Badge variant="secondary" className="font-bold tabular-nums">
+                Total: {formatRupiah(filteredTotalAmount)}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
 
         <Card className="no-print">
           <CardContent className="p-4 space-y-4">
-            <Input
-              className="max-w-sm"
-              placeholder="Cari nomor dokumen, penerima..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <div className="relative max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="pl-9"
+                placeholder={`Cari nomor ${typeMeta.badge.toLowerCase()}, penerima...`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
 
             <Table>
               <TableHeader>
@@ -798,7 +907,7 @@ export default function DocumentsPage() {
                 {documents.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="h-28 text-center text-muted-foreground">
-                      Belum ada Nota, Invoice, atau Kwitansi.
+                      {typeMeta.emptyText}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -1834,5 +1943,13 @@ export default function DocumentsPage() {
         </DialogContent>
       </Dialog>
     </ProtectedPage>
+  );
+}
+
+export default function DocumentsPage() {
+  return (
+    <Suspense fallback={<AppLoader />}>
+      <DocumentsPageContent />
+    </Suspense>
   );
 }

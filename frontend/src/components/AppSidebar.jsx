@@ -13,6 +13,7 @@ import {
   ChevronRight,
   ClipboardList,
   FileSpreadsheet,
+  FileText,
   Images,
   LayoutDashboard,
   LogOut,
@@ -23,6 +24,7 @@ import {
   Receipt,
   Scale,
   Settings,
+  ShoppingBag,
   TrendingUp,
   Truck,
   Users,
@@ -38,6 +40,8 @@ export const MENU_DEFINITIONS = [
     id: 'accounting',
     href: '/accounting?view=transactions',
     basePath: '/accounting',
+    paramKey: 'view',
+    defaultParam: 'transactions',
     label: 'Laporan',
     icon: BarChart3,
     group: 'finance',
@@ -50,7 +54,21 @@ export const MENU_DEFINITIONS = [
       { id: 'accounts', href: '/accounting?view=accounts', label: 'Akun Perkiraan (COA)', icon: BookOpen },
     ],
   },
-  { id: 'documents', href: '/documents', label: 'Nota & Invoice', icon: FileSpreadsheet, group: 'finance' },
+  {
+    id: 'documents',
+    href: '/documents?type=NOTA',
+    basePath: '/documents',
+    paramKey: 'type',
+    defaultParam: 'INVOICE',
+    label: 'Penjualan',
+    icon: ShoppingBag,
+    group: 'finance',
+    children: [
+      { id: 'NOTA', href: '/documents?type=NOTA', label: 'Nota', icon: FileText },
+      { id: 'KWITANSI', href: '/documents?type=KWITANSI', label: 'Kwitansi', icon: Receipt },
+      { id: 'INVOICE', href: '/documents?type=INVOICE', label: 'Invoice', icon: FileSpreadsheet },
+    ],
+  },
 
   { id: 'stock', href: '/stock', label: 'Stok Barang', icon: Boxes, group: 'operations' },
   { id: 'fleet', href: '/fleet', label: 'Armada & Driver', icon: Truck, group: 'operations' },
@@ -76,15 +94,16 @@ const NAV_GROUPS = [
 function SidebarContentInner({ collapsed = false, onToggleCollapse, onNavigate }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const currentView = pathname === '/accounting' ? searchParams.get('view') || 'transactions' : '';
   const { user, effectiveUser, isAdmin, canAccess, logout, pendingUsersCount } = useApp();
 
-  const [openMenus, setOpenMenus] = useState({ accounting: true });
+  const [openMenus, setOpenMenus] = useState({ accounting: true, documents: true });
 
   useEffect(() => {
-    if (pathname === '/accounting') {
-      setOpenMenus((prev) => (prev.accounting ? prev : { ...prev, accounting: true }));
-    }
+    MENU_DEFINITIONS.forEach((m) => {
+      if (m.children && pathname === (m.basePath || m.href)) {
+        setOpenMenus((prev) => (prev[m.id] ? prev : { ...prev, [m.id]: true }));
+      }
+    });
   }, [pathname]);
 
   const toggleSubmenu = (id) => {
@@ -191,7 +210,13 @@ function SidebarContentInner({ collapsed = false, onToggleCollapse, onNavigate }
                         <div className="ml-4 mt-0.5 space-y-0.5 border-l border-white/[0.09] pl-2.5">
                           {m.children.map((sub) => {
                             const SubIcon = sub.icon;
-                            const subActive = pathname === '/accounting' && currentView === sub.id;
+                            const activeParamVal =
+                              pathname === (m.basePath || m.href)
+                                ? searchParams.get(m.paramKey || 'view') || m.defaultParam || ''
+                                : '';
+                            const subActive =
+                              pathname === (m.basePath || m.href) &&
+                              activeParamVal.toUpperCase() === String(sub.id).toUpperCase();
                             return (
                               <Link
                                 key={sub.id}

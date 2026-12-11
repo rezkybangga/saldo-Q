@@ -203,13 +203,13 @@ export function DashboardView() {
           </Card>
         </Link>
 
-        <Link href="/documents" className="group">
+        <Link href="/documents?type=INVOICE" className="group">
           <Card className="h-full transition hover:border-primary/50 hover:shadow-md">
             <CardContent className="p-4 space-y-1">
               <FileSpreadsheet className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
               <div className="text-xl font-extrabold tabular-nums">{summary.total_docs}</div>
-              <div className="text-xs font-bold">Nota &amp; Invoice</div>
-              <div className="text-[11px] text-muted-foreground">Tagihan &amp; Kwitansi</div>
+              <div className="text-xs font-bold">Penjualan</div>
+              <div className="text-[11px] text-muted-foreground">Nota, Kwitansi &amp; Invoice</div>
             </CardContent>
           </Card>
         </Link>

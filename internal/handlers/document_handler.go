@@ -50,6 +50,8 @@ func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 	docType := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("doc_type")))
 	status := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("status")))
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	startDate := strings.TrimSpace(r.URL.Query().Get("start_date"))
+	endDate := strings.TrimSpace(r.URL.Query().Get("end_date"))
 
 	query := `
 		SELECT id, doc_type, doc_number, doc_date, due_date, contact_id,
@@ -69,6 +71,14 @@ func (a *App) ListDocuments(w http.ResponseWriter, r *http.Request) {
 	if status != "" {
 		query += ` AND status = ?`
 		args = append(args, status)
+	}
+	if startDate != "" {
+		query += ` AND doc_date >= ?`
+		args = append(args, startDate)
+	}
+	if endDate != "" {
+		query += ` AND doc_date <= ?`
+		args = append(args, endDate)
 	}
 	if q != "" {
 		query += ` AND (doc_number LIKE ? OR recipient_name LIKE ? OR purpose LIKE ?)`

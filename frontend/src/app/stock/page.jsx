@@ -399,7 +399,7 @@ export default function StockPage() {
                     onChange={(e) => setSearch(e.target.value)}
                   />
                   <Button variant="outline" size="sm" asChild>
-                    <Link href="/documents">
+                    <Link href="/documents?type=INVOICE">
                       <FileSpreadsheet className="h-4 w-4" />
                       Buka Menu Invoice
                     </Link>
@@ -458,7 +458,7 @@ export default function StockPage() {
                                 variant="outline"
                                 asChild
                               >
-                                <Link href={`/documents?stock_item_id=${it.id}`}>
+                                <Link href={`/documents?type=INVOICE&stock_item_id=${it.id}`}>
                                   Keluar via Invoice
                                 </Link>
                               </Button>
