@@ -14,6 +14,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -155,8 +156,6 @@ function AccountingPageContent() {
     activeView === 'neraca' ||
     activeView === 'aktiva_tetap' ||
     activeView === 'pajak';
-  const [filterMode, setFilterMode] = useState('month'); // 'month' | 'range' | 'all'
-  const [selectedMonth, setSelectedMonth] = useState('2026-08');
   const [startDate, setStartDate] = useState('2026-08-01');
   const [endDate, setEndDate] = useState('2026-08-31');
   const [transactions, setTransactions] = useState([]);
@@ -196,36 +195,24 @@ function AccountingPageContent() {
   const [taxGuideOpen, setTaxGuideOpen] = useState(false);
 
   const activePeriodLabel =
-    filterMode === 'range'
-      ? startDate && endDate
-        ? startDate === endDate
-          ? startDate
-          : `${startDate} s/d ${endDate}`
-        : startDate
-        ? `Mulai ${startDate}`
-        : endDate
-        ? `s/d ${endDate}`
-        : 'Semua Periode'
-      : filterMode === 'month' && selectedMonth
-      ? selectedMonth
+    startDate && endDate
+      ? startDate === endDate
+        ? formatDateID(startDate)
+        : `${formatDateID(startDate)} s/d ${formatDateID(endDate)}`
+      : startDate
+      ? `Mulai ${formatDateID(startDate)}`
+      : endDate
+      ? `s/d ${formatDateID(endDate)}`
       : 'Semua Periode';
 
   const activePeriodSlug =
-    filterMode === 'range'
-      ? `${startDate || 'awal'}_sd_${endDate || 'akhir'}`
-      : filterMode === 'month' && selectedMonth
-      ? selectedMonth
-      : 'semua';
+    startDate || endDate ? `${startDate || 'awal'}_sd_${endDate || 'akhir'}` : 'semua';
 
   const loadAll = useCallback(async () => {
     try {
       const periodParams = new URLSearchParams();
-      if (filterMode === 'range') {
-        if (startDate) periodParams.set('start_date', startDate);
-        if (endDate) periodParams.set('end_date', endDate);
-      } else if (filterMode === 'month' && selectedMonth) {
-        periodParams.set('month', selectedMonth);
-      }
+      if (startDate) periodParams.set('start_date', startDate);
+      if (endDate) periodParams.set('end_date', endDate);
       const periodQS = periodParams.toString();
 
       const txParams = new URLSearchParams(periodParams);
@@ -234,10 +221,8 @@ function AccountingPageContent() {
       if (search) txParams.set('q', search);
 
       const taxParams = new URLSearchParams(periodParams);
-      if (filterMode === 'all') {
+      if (!startDate && !endDate) {
         taxParams.set('all', '1');
-      } else if (!periodQS) {
-        taxParams.set('month', '2026-08');
       }
 
       const [sumData, accData, txData, taxData, assetData, stockData] = await Promise.all([
@@ -257,7 +242,7 @@ function AccountingPageContent() {
     } catch {
       // handled
     }
-  }, [filterMode, selectedMonth, startDate, endDate, filterType, filterTaxCat, search]);
+  }, [startDate, endDate, filterType, filterTaxCat, search]);
 
   useEffect(() => {
     loadAll();
@@ -316,8 +301,12 @@ function AccountingPageContent() {
       setImportModalOpen(false);
       setImportText('');
       if (importMonth) {
-        setFilterMode('month');
-        setSelectedMonth(importMonth);
+        const [y, m] = importMonth.split('-').map(Number);
+        if (y && m) {
+          const lastDay = String(new Date(y, m, 0).getDate()).padStart(2, '0');
+          setStartDate(`${y}-${String(m).padStart(2, '0')}-01`);
+          setEndDate(`${y}-${String(m).padStart(2, '0')}-${lastDay}`);
+        }
       }
       await loadAll();
     } catch {
@@ -393,7 +382,7 @@ function AccountingPageContent() {
     const lines = [
       ['LAPORAN PAJAK BULANAN', esc(companySettings.company_name || 'CV. TELAGA ARTA BARAKA')].join(','),
       ['NPWP', esc(companySettings.npwp || '-')].join(','),
-      ['PERIODE MASA PAJAK', esc(taxReport.month || selectedMonth || '2026-08')].join(','),
+      ['PERIODE MASA PAJAK', esc(taxReport.month || activePeriodLabel)].join(','),
       '',
       'RINGKASAN KEWAJIBAN PAJAK (SPT MASA)',
       'JENIS PAJAK,KODE BILLING (KAP-KJS),DASAR PENGENAAN (DPP),TARIF,ESTIMASI PAJAK,JATUH TEMPO',
@@ -596,17 +585,7 @@ function AccountingPageContent() {
   const displayedTransactions =
     rowLimit === 'ALL' ? transactions : transactions.slice(0, Number(rowLimit) || 100);
 
-  const reportCutoffDate = (() => {
-    if (filterMode === 'range' && endDate) return endDate;
-    if (filterMode === 'month' && selectedMonth) {
-      const [y, m] = selectedMonth.split('-').map(Number);
-      if (y && m) {
-        const lastDay = String(new Date(y, m, 0).getDate()).padStart(2, '0');
-        return `${y}-${String(m).padStart(2, '0')}-${lastDay}`;
-      }
-    }
-    return todayISO();
-  })();
+  const reportCutoffDate = endDate || todayISO();
 
   const meta = VIEW_META[activeView] || VIEW_META.transactions;
 
@@ -669,170 +648,76 @@ function AccountingPageContent() {
           </div>
         </div>
 
-        {/* Period Filter Bar (Bulan / Rentang Tanggal / Semua) */}
+        {/* Simple Date Range Filter Bar (Dari Tanggal s/d Hingga Tanggal) */}
         <Card className="no-print">
-          <CardContent className="p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground mr-1">
-                  <Calendar className="h-4 w-4 text-primary" />
-                  Filter Periode:
-                </div>
-                <div className="inline-flex rounded-xl border bg-muted/40 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode('month')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      filterMode === 'month'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Per Bulan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode('range')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      filterMode === 'range'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Periode Tanggal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilterMode('all')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      filterMode === 'all'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Semua Periode
-                  </button>
-                </div>
+          <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground mr-1">
+                <Calendar className="h-4 w-4 text-primary" />
+                Periode Tanggal:
               </div>
-              <div className="text-xs font-semibold text-muted-foreground tabular-nums">
-                Periode aktif: <strong className="text-foreground">{activePeriodLabel}</strong> &bull;{' '}
-                {transactions.length} baris transaksi
-              </div>
+              <Input
+                type="date"
+                className="w-40 h-9"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                aria-label="Dari Tanggal"
+              />
+              <span className="text-xs font-semibold text-muted-foreground">s/d</span>
+              <Input
+                type="date"
+                className="w-40 h-9"
+                min={startDate || undefined}
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                aria-label="Hingga Tanggal"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 text-xs"
+                onClick={() => {
+                  const d = todayISO();
+                  setStartDate(d);
+                  setEndDate(d);
+                }}
+              >
+                Hari Ini
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 text-xs"
+                onClick={() => {
+                  const now = new Date();
+                  const y = now.getFullYear();
+                  const m = String(now.getMonth() + 1).padStart(2, '0');
+                  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+                  setStartDate(`${y}-${m}-01`);
+                  setEndDate(`${y}-${m}-${lastDay}`);
+                }}
+              >
+                Bulan Ini
+              </Button>
+              {(startDate || endDate) && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-9 text-xs text-muted-foreground"
+                  onClick={() => {
+                    setStartDate('');
+                    setEndDate('');
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Semua
+                </Button>
+              )}
             </div>
-
-            {filterMode === 'month' && (
-              <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
-                <span className="text-xs font-semibold text-muted-foreground">Pilih Bulan:</span>
-                <Input
-                  type="month"
-                  className="w-44 h-9"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                />
-                <Button
-                  size="sm"
-                  variant={selectedMonth === '2026-08' ? 'default' : 'outline'}
-                  onClick={() => setSelectedMonth('2026-08')}
-                >
-                  Agustus 2026
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setSelectedMonth(todayISO().slice(0, 7))}
-                >
-                  Bulan Ini
-                </Button>
-              </div>
-            )}
-
-            {filterMode === 'range' && (
-              <div className="flex flex-wrap items-center gap-2 pt-1 border-t">
-                <span className="text-xs font-semibold text-muted-foreground">Dari:</span>
-                <Input
-                  type="date"
-                  className="w-40 h-9"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-                <span className="text-xs font-semibold text-muted-foreground">s/d</span>
-                <Input
-                  type="date"
-                  className="w-40 h-9"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-                <div className="flex flex-wrap items-center gap-1.5 ml-1">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => {
-                      setStartDate('2026-08-01');
-                      setEndDate('2026-08-07');
-                    }}
-                  >
-                    1–7 Agu
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => {
-                      setStartDate('2026-08-08');
-                      setEndDate('2026-08-15');
-                    }}
-                  >
-                    8–15 Agu
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => {
-                      setStartDate('2026-08-16');
-                      setEndDate('2026-08-23');
-                    }}
-                  >
-                    16–23 Agu
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => {
-                      setStartDate('2026-08-24');
-                      setEndDate('2026-08-31');
-                    }}
-                  >
-                    24–31 Agu
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => {
-                      setStartDate('2026-08-01');
-                      setEndDate('2026-08-31');
-                    }}
-                  >
-                    Full Agu 2026
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => {
-                      const d = todayISO();
-                      setStartDate(d);
-                      setEndDate(d);
-                    }}
-                  >
-                    Hari Ini
-                  </Button>
-                </div>
-              </div>
-            )}
+            <div className="text-xs font-semibold text-muted-foreground tabular-nums">
+              Periode: <strong className="text-foreground">{activePeriodLabel}</strong> &bull;{' '}
+              {transactions.length} baris transaksi
+            </div>
           </CardContent>
         </Card>
 
@@ -1478,11 +1363,7 @@ function AccountingPageContent() {
           if (!v) setEditingTx(null);
         }}
         defaultType={txModalType}
-        defaultMonth={
-          filterMode === 'range' && startDate
-            ? startDate.slice(0, 7)
-            : selectedMonth || '2026-08'
-        }
+        defaultMonth={startDate ? startDate.slice(0, 7) : todayISO().slice(0, 7)}
         editTx={editingTx}
         onSaved={loadAll}
       />
@@ -1614,7 +1495,7 @@ function AccountingPageContent() {
             </DialogTitle>
             <DialogDescription>
               Catatan lengkap tarif, rumus, kode billing (KAP-KJS), jadwal lapor, serta simulasi otomatis dari data
-              periode <strong>{taxReport?.month || selectedMonth || '2026-08'}</strong>.
+              periode <strong>{taxReport?.month || activePeriodLabel}</strong>.
             </DialogDescription>
           </DialogHeader>
 
