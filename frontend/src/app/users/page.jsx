@@ -17,7 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const MENU_OPTIONS = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'accounting', label: 'Akuntansi & Buku Kas' },
+  { id: 'accounting', label: 'Akuntansi & Laporan Keuangan' },
   { id: 'stock', label: 'Stok Barang & Timbangan' },
   { id: 'fleet', label: 'Armada Truk & Driver' },
   { id: 'deliveries', label: 'Data Pengiriman Material' },

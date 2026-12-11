@@ -22,6 +22,7 @@ import { printTaxReportPDF } from '@/lib/taxPdfPrint';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
 import { TransactionFormModal } from '@/components/TransactionFormModal';
+import { FinancialReportsSection } from '@/components/FinancialReportsSection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -119,18 +120,23 @@ function parseTableTextToRows(text, defaultMonth = '2026-08') {
 export default function AccountingPage() {
   const { txRefreshCounter, companySettings } = useApp();
   const [tab, setTab] = useState('transactions');
+  const [reportSubTab, setReportSubTab] = useState('laba_rugi'); // 'laba_rugi' | 'neraca' | 'aktiva_tetap' | 'pajak'
   const [filterMode, setFilterMode] = useState('month'); // 'month' | 'range' | 'all'
   const [selectedMonth, setSelectedMonth] = useState('2026-08');
   const [startDate, setStartDate] = useState('2026-08-01');
   const [endDate, setEndDate] = useState('2026-08-31');
   const [transactions, setTransactions] = useState([]);
   const [accounts, setAccounts] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [stockItems, setStockItems] = useState([]);
   const [summary, setSummary] = useState({
     opening_balance: 0,
     total_income: 0,
     total_expense: 0,
     net_profit: 0,
     cash_balance: 0,
+    receivables: 0,
+    payables: 0,
   });
   const [taxReport, setTaxReport] = useState(null);
   const [includePKP, setIncludePKP] = useState(false);
@@ -200,16 +206,20 @@ export default function AccountingPage() {
         taxParams.set('month', '2026-08');
       }
 
-      const [sumData, accData, txData, taxData] = await Promise.all([
+      const [sumData, accData, txData, taxData, assetData, stockData] = await Promise.all([
         apiFetch(`/api/accounting/summary${periodQS ? '?' + periodQS : ''}`),
         apiFetch(`/api/accounts${periodQS ? '?' + periodQS : ''}`),
         apiFetch(`/api/transactions?${txParams.toString()}`),
         apiFetch(`/api/accounting/tax-report?${taxParams.toString()}`),
+        apiFetch('/api/assets', { notifyError: false }),
+        apiFetch('/api/stock/items', { notifyError: false }),
       ]);
       if (sumData) setSummary(sumData);
       setAccounts(accData || []);
       setTransactions(txData || []);
       setTaxReport(taxData || null);
+      setAssets(assetData || []);
+      setStockItems(stockData || []);
     } catch {
       // handled
     }
@@ -552,10 +562,17 @@ export default function AccountingPage() {
   const displayedTransactions =
     rowLimit === 'ALL' ? transactions : transactions.slice(0, Number(rowLimit) || 100);
 
-  const revenueAccounts = accounts.filter((a) => a.type === 'REVENUE');
-  const expenseAccounts = accounts.filter((a) => a.type === 'EXPENSE');
-  const totalRevenueReport = revenueAccounts.reduce((s, a) => s + a.balance, 0);
-  const totalExpenseReport = expenseAccounts.reduce((s, a) => s + a.balance, 0);
+  const reportCutoffDate = (() => {
+    if (filterMode === 'range' && endDate) return endDate;
+    if (filterMode === 'month' && selectedMonth) {
+      const [y, m] = selectedMonth.split('-').map(Number);
+      if (y && m) {
+        const lastDay = String(new Date(y, m, 0).getDate()).padStart(2, '0');
+        return `${y}-${String(m).padStart(2, '0')}-${lastDay}`;
+      }
+    }
+    return todayISO();
+  })();
 
   return (
     <ProtectedPage menuId="accounting">
@@ -563,9 +580,9 @@ export default function AccountingPage() {
         {/* Page Header */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">Akuntansi, Buku Kas &amp; Laporan Pajak</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight">Akuntansi &amp; Laporan Keuangan</h1>
             <p className="text-sm text-muted-foreground">
-              Saldo Awal, Pemasukan, Pengeluaran (tanpa Transfer), format kolom QTY/Satuan, impor TXT, &amp; laporan pajak bulanan.
+              Buku Kas harian, Akun Perkiraan (COA), serta Menu Laporan lengkap: Laba Rugi, Neraca, Daftar Aktiva Tetap &amp; Pajak Bulanan.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -811,9 +828,8 @@ export default function AccountingPage() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="no-print">
             <TabsTrigger value="transactions">Buku Kas ({transactions.length})</TabsTrigger>
-            <TabsTrigger value="tax">Laporan Pajak Bulanan</TabsTrigger>
+            <TabsTrigger value="report">Laporan (Laba Rugi, Neraca, Aktiva Tetap &amp; Pajak)</TabsTrigger>
             <TabsTrigger value="accounts">Akun Perkiraan / COA ({accounts.length})</TabsTrigger>
-            <TabsTrigger value="report">Laba Rugi</TabsTrigger>
           </TabsList>
 
           {/* TAB 1: SPREADSHEET LEDGER */}
@@ -978,8 +994,20 @@ export default function AccountingPage() {
             </Card>
           </TabsContent>
 
-          {/* TAB 2: MONTHLY TAX REPORT FOR PETUGAS PAJAK */}
-          <TabsContent value="tax" className="space-y-4">
+          {/* TAB 2: MENU LAPORAN TERPADU (LABA RUGI, NERACA, DAFTAR AKTIVA TETAP, PAJAK) */}
+          <TabsContent value="report" className="space-y-4">
+            <FinancialReportsSection
+              subTab={reportSubTab}
+              setSubTab={setReportSubTab}
+              companySettings={companySettings}
+              periodLabel={activePeriodLabel}
+              cutoffDate={reportCutoffDate}
+              summary={summary}
+              accounts={accounts}
+              assets={assets}
+              stockItems={stockItems}
+              taxReport={taxReport}
+              taxReportPanel={
             <Card className="print-only-area">
               <CardHeader className="space-y-4 border-b">
                 {/* Action Toolbar */}
@@ -1338,6 +1366,8 @@ export default function AccountingPage() {
                 )}
               </CardContent>
             </Card>
+              }
+            />
           </TabsContent>
 
           {/* TAB 3: COA */}
@@ -1390,61 +1420,6 @@ export default function AccountingPage() {
                 </Table>
               </CardContent>
             </Card>
-          </TabsContent>
-
-          {/* TAB 4: LABA RUGI */}
-          <TabsContent value="report">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base text-emerald-600 dark:text-emerald-400">Pendapatan (Revenue)</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {revenueAccounts.map((a) => (
-                    <div key={a.id} className="flex items-center justify-between border-b py-2 text-sm">
-                      <span>{a.code} — {a.name}</span>
-                      <span className="font-bold tabular-nums">{formatRupiah(a.balance)}</span>
-                    </div>
-                  ))}
-                  <div className="flex items-center justify-between pt-2 text-base font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                    <span>Total Pendapatan</span>
-                    <span>{formatRupiah(totalRevenueReport)}</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base text-rose-600 dark:text-rose-400">Beban &amp; Pengeluaran (Expense)</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {expenseAccounts.map((a) => (
-                    <div key={a.id} className="flex items-center justify-between border-b py-2 text-sm">
-                      <span>{a.code} — {a.name}</span>
-                      <span className="font-bold tabular-nums">{formatRupiah(a.balance)}</span>
-                    </div>
-                  ))}
-                  <div className="flex items-center justify-between pt-2 text-base font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
-                    <span>Total Beban</span>
-                    <span>{formatRupiah(totalExpenseReport)}</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="md:col-span-2 border-primary/40 bg-primary/5">
-                <CardContent className="flex items-center justify-between p-5">
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      Laba / Rugi Bersih Periode {activePeriodLabel}
-                    </div>
-                    <div className="text-xs text-muted-foreground">Total Pendapatan dikurangi Total Beban</div>
-                  </div>
-                  <div className="text-2xl font-extrabold tabular-nums">
-                    {formatRupiah(totalRevenueReport - totalExpenseReport)}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
           </TabsContent>
         </Tabs>
       </div>

@@ -27,7 +27,7 @@ import { ThemeToggle } from './ThemeToggle';
 
 export const MENU_DEFINITIONS = [
   { id: 'dashboard', href: '/', label: 'Dashboard', icon: LayoutDashboard, group: 'finance' },
-  { id: 'accounting', href: '/accounting', label: 'Akuntansi', icon: Wallet, group: 'finance' },
+  { id: 'accounting', href: '/accounting', label: 'Akuntansi & Laporan', icon: Wallet, group: 'finance' },
   { id: 'documents', href: '/documents', label: 'Nota & Invoice', icon: FileSpreadsheet, group: 'finance' },
 
   { id: 'stock', href: '/stock', label: 'Stok Barang', icon: Boxes, group: 'operations' },
