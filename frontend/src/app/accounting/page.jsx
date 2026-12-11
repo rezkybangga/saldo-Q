@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   BookOpen,
   Calculator,
@@ -21,6 +22,7 @@ import { formatDateID, formatRupiah, todayISO } from '@/lib/format';
 import { printTaxReportPDF } from '@/lib/taxPdfPrint';
 import { ProtectedPage } from '@/components/ProtectedPage';
 import { useApp } from '@/components/AppProvider';
+import { AppLoader } from '@/components/AppLoader';
 import { TransactionFormModal } from '@/components/TransactionFormModal';
 import { FinancialReportsSection } from '@/components/FinancialReportsSection';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +32,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 function parseRupiahNumber(str) {
   if (!str || str === '-') return 0;
@@ -117,10 +118,43 @@ function parseTableTextToRows(text, defaultMonth = '2026-08') {
   return parsed;
 }
 
-export default function AccountingPage() {
+const VIEW_META = {
+  transactions: {
+    title: 'Akuntansi (Buku Kas)',
+    subtitle: 'Pencatatan Saldo Awal, Pemasukan, Pengeluaran, impor/ekspor TXT & CSV.',
+  },
+  laba_rugi: {
+    title: 'Laporan Laba Rugi',
+    subtitle: 'Ringkasan pendapatan usaha, beban operasional, penyusutan, dan laba bersih periode berjalan.',
+  },
+  neraca: {
+    title: 'Neraca (Posisi Keuangan)',
+    subtitle: 'Laporan posisi Aktiva (Kas, Piutang, Persediaan, Aktiva Tetap) dan Pasiva (Kewajiban & Ekuitas).',
+  },
+  aktiva_tetap: {
+    title: 'Daftar Aktiva Tetap & Penyusutan',
+    subtitle: 'Rekap aset tetap perusahaan, kelompok harta fiskal, penyusutan garis lurus, dan nilai buku bersih.',
+  },
+  pajak: {
+    title: 'Laporan Pajak Bulanan',
+    subtitle: 'Ringkasan kewajiban SPT Masa, PPh Final UMKM 0,5%, PPh 21, PPh 23, kode billing & cetak PDF resmi.',
+  },
+  accounts: {
+    title: 'Akun Perkiraan (COA)',
+    subtitle: 'Daftar akun perkiraan akuntansi (Asset, Liability, Equity, Revenue, Expense) dan saldo periode aktif.',
+  },
+};
+
+function AccountingPageContent() {
   const { txRefreshCounter, companySettings } = useApp();
-  const [tab, setTab] = useState('transactions');
-  const [reportSubTab, setReportSubTab] = useState('laba_rugi'); // 'laba_rugi' | 'neraca' | 'aktiva_tetap' | 'pajak'
+  const searchParams = useSearchParams();
+  const rawView = searchParams.get('view') || 'transactions';
+  const activeView = VIEW_META[rawView] ? rawView : 'transactions';
+  const isFinancialReportView =
+    activeView === 'laba_rugi' ||
+    activeView === 'neraca' ||
+    activeView === 'aktiva_tetap' ||
+    activeView === 'pajak';
   const [filterMode, setFilterMode] = useState('month'); // 'month' | 'range' | 'all'
   const [selectedMonth, setSelectedMonth] = useState('2026-08');
   const [startDate, setStartDate] = useState('2026-08-01');
@@ -574,51 +608,64 @@ export default function AccountingPage() {
     return todayISO();
   })();
 
+  const meta = VIEW_META[activeView] || VIEW_META.transactions;
+
   return (
     <ProtectedPage menuId="accounting">
       <div className="space-y-5">
-        {/* Page Header */}
+        {/* Page Header — Dinamis Sesuai Submenu Laporan */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">Akuntansi &amp; Laporan Keuangan</h1>
-            <p className="text-sm text-muted-foreground">
-              Buku Kas harian, Akun Perkiraan (COA), serta Menu Laporan lengkap: Laba Rugi, Neraca, Daftar Aktiva Tetap &amp; Pajak Bulanan.
-            </p>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">Menu Laporan</div>
+            <h1 className="text-2xl font-extrabold tracking-tight">{meta.title}</h1>
+            <p className="text-sm text-muted-foreground">{meta.subtitle}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
-              onClick={() => setTaxGuideOpen(true)}
-            >
-              <Calculator className="h-4 w-4" />
-              Rumus &amp; Panduan Pajak
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setImportModalOpen(true)}>
-              <Upload className="h-4 w-4" />
-              Impor TXT
-            </Button>
-            <Button variant="outline" size="sm" onClick={exportTXT}>
-              <FileText className="h-4 w-4" />
-              Ekspor TXT
-            </Button>
-            <Button variant="outline" size="sm" onClick={exportCSV}>
-              <Download className="h-4 w-4" />
-              Ekspor CSV
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => openCreateModal('OPENING_BALANCE')}>
-              <Landmark className="h-4 w-4" />
-              + Saldo Awal
-            </Button>
-            <Button variant="success" size="sm" onClick={() => openCreateModal('INCOME')}>
-              <Plus className="h-4 w-4" />
-              Pemasukan
-            </Button>
-            <Button variant="destructive" size="sm" onClick={() => openCreateModal('EXPENSE')}>
-              <Plus className="h-4 w-4" />
-              Pengeluaran
-            </Button>
+            {(activeView === 'transactions' || activeView === 'pajak') && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-amber-500/40 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                onClick={() => setTaxGuideOpen(true)}
+              >
+                <Calculator className="h-4 w-4" />
+                Rumus &amp; Panduan Pajak
+              </Button>
+            )}
+            {activeView === 'transactions' && (
+              <>
+                <Button variant="outline" size="sm" onClick={() => setImportModalOpen(true)}>
+                  <Upload className="h-4 w-4" />
+                  Impor TXT
+                </Button>
+                <Button variant="outline" size="sm" onClick={exportTXT}>
+                  <FileText className="h-4 w-4" />
+                  Ekspor TXT
+                </Button>
+                <Button variant="outline" size="sm" onClick={exportCSV}>
+                  <Download className="h-4 w-4" />
+                  Ekspor CSV
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => openCreateModal('OPENING_BALANCE')}>
+                  <Landmark className="h-4 w-4" />
+                  + Saldo Awal
+                </Button>
+                <Button variant="success" size="sm" onClick={() => openCreateModal('INCOME')}>
+                  <Plus className="h-4 w-4" />
+                  Pemasukan
+                </Button>
+                <Button variant="destructive" size="sm" onClick={() => openCreateModal('EXPENSE')}>
+                  <Plus className="h-4 w-4" />
+                  Pengeluaran
+                </Button>
+              </>
+            )}
+            {activeView === 'accounts' && (
+              <Button size="sm" onClick={() => setAccModalOpen(true)}>
+                <Plus className="h-4 w-4" />
+                Tambah Akun COA
+              </Button>
+            )}
           </div>
         </div>
 
@@ -789,51 +836,47 @@ export default function AccountingPage() {
           </CardContent>
         </Card>
 
-        {/* 4 Summary Cards */}
-        <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Card className="border-t-4 border-t-sky-500">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold uppercase">Saldo Awal Periode</CardDescription>
-              <CardTitle className="text-xl font-extrabold tabular-nums">
-                {formatRupiah(summary.opening_balance)}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card className="border-t-4 border-t-emerald-500">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold uppercase">Total Pemasukan</CardDescription>
-              <CardTitle className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {formatRupiah(summary.total_income)}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card className="border-t-4 border-t-rose-500">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold uppercase">Total Pengeluaran</CardDescription>
-              <CardTitle className="text-xl font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
-                {formatRupiah(summary.total_expense)}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card className="border-t-4 border-t-primary">
-            <CardHeader className="pb-2">
-              <CardDescription className="text-xs font-bold uppercase">Saldo Akhir (Jumlah)</CardDescription>
-              <CardTitle className="text-xl font-extrabold tabular-nums">
-                {formatRupiah(summary.cash_balance)}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
+        {/* 4 Summary Cards — Tampil di Submenu Akuntansi (Buku Kas) */}
+        {activeView === 'transactions' && (
+          <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Card className="border-t-4 border-t-sky-500">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold uppercase">Saldo Awal Periode</CardDescription>
+                <CardTitle className="text-xl font-extrabold tabular-nums">
+                  {formatRupiah(summary.opening_balance)}
+                </CardTitle>
+              </CardHeader>
+            </Card>
+            <Card className="border-t-4 border-t-emerald-500">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold uppercase">Total Pemasukan</CardDescription>
+                <CardTitle className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {formatRupiah(summary.total_income)}
+                </CardTitle>
+              </CardHeader>
+            </Card>
+            <Card className="border-t-4 border-t-rose-500">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold uppercase">Total Pengeluaran</CardDescription>
+                <CardTitle className="text-xl font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
+                  {formatRupiah(summary.total_expense)}
+                </CardTitle>
+              </CardHeader>
+            </Card>
+            <Card className="border-t-4 border-t-primary">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-xs font-bold uppercase">Saldo Akhir (Jumlah)</CardDescription>
+                <CardTitle className="text-xl font-extrabold tabular-nums">
+                  {formatRupiah(summary.cash_balance)}
+                </CardTitle>
+              </CardHeader>
+            </Card>
+          </div>
+        )}
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="no-print">
-            <TabsTrigger value="transactions">Buku Kas ({transactions.length})</TabsTrigger>
-            <TabsTrigger value="report">Laporan (Laba Rugi, Neraca, Aktiva Tetap &amp; Pajak)</TabsTrigger>
-            <TabsTrigger value="accounts">Akun Perkiraan / COA ({accounts.length})</TabsTrigger>
-          </TabsList>
-
-          {/* TAB 1: SPREADSHEET LEDGER */}
-          <TabsContent value="transactions" className="space-y-4">
+        {/* SUBMENU 1: AKUNTANSI (BUKU KAS) */}
+        {activeView === 'transactions' && (
+          <div className="space-y-4">
             <Card>
               <CardContent className="p-4 space-y-4">
                 <div className="no-print flex flex-wrap items-center justify-between gap-3">
@@ -992,13 +1035,14 @@ export default function AccountingPage() {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+          </div>
+        )}
 
-          {/* TAB 2: MENU LAPORAN TERPADU (LABA RUGI, NERACA, DAFTAR AKTIVA TETAP, PAJAK) */}
-          <TabsContent value="report" className="space-y-4">
+        {/* SUBMENU 2-5: LABA RUGI, NERACA, DAFTAR AKTIVA TETAP, LAPORAN PAJAK */}
+        {isFinancialReportView && (
+          <div className="space-y-4">
             <FinancialReportsSection
-              subTab={reportSubTab}
-              setSubTab={setReportSubTab}
+              subTab={activeView}
               companySettings={companySettings}
               periodLabel={activePeriodLabel}
               cutoffDate={reportCutoffDate}
@@ -1368,10 +1412,12 @@ export default function AccountingPage() {
             </Card>
               }
             />
-          </TabsContent>
+          </div>
+        )}
 
-          {/* TAB 3: COA */}
-          <TabsContent value="accounts" className="space-y-4">
+        {/* SUBMENU 6: AKUN PERKIRAAN (COA) */}
+        {activeView === 'accounts' && (
+          <div className="space-y-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <div>
@@ -1420,8 +1466,8 @@ export default function AccountingPage() {
                 </Table>
               </CardContent>
             </Card>
-          </TabsContent>
-        </Tabs>
+          </div>
+        )}
       </div>
 
       {/* Create / Edit Modal */}
@@ -1795,5 +1841,13 @@ export default function AccountingPage() {
         </DialogContent>
       </Dialog>
     </ProtectedPage>
+  );
+}
+
+export default function AccountingPage() {
+  return (
+    <Suspense fallback={<AppLoader />}>
+      <AccountingPageContent />
+    </Suspense>
   );
 }

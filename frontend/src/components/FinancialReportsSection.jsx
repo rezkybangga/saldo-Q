@@ -230,36 +230,20 @@ export function FinancialReportsSection({
 
   return (
     <div className="space-y-4">
-      {/* Sub-navigation bar inside Menu Laporan */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3">
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: 'laba_rugi', label: 'Laba Rugi', icon: TrendingUp },
-            { id: 'neraca', label: 'Neraca (Posisi Keuangan)', icon: Scale },
-            { id: 'aktiva_tetap', label: `Daftar Aktiva Tetap (${fixedAssets.rows.length})`, icon: Building2 },
-            { id: 'pajak', label: 'Laporan Pajak Bulanan', icon: FileSpreadsheet },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = subTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSubTab(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                  active
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {subTab !== 'pajak' && (
+      {/* Compact Print Bar (navigation lives cleanly in Sidebar > Laporan submenus) */}
+      {subTab !== 'pajak' && (
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-2.5">
+          <div className="text-xs font-semibold text-muted-foreground">
+            Laporan{' '}
+            <strong className="text-foreground">
+              {subTab === 'laba_rugi'
+                ? 'Laba Rugi'
+                : subTab === 'neraca'
+                ? 'Neraca (Posisi Keuangan)'
+                : 'Daftar Aktiva Tetap & Penyusutan'}
+            </strong>{' '}
+            &middot; Periode <strong className="text-foreground">{periodLabel}</strong>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => handlePrint(subTab)}>
               <Printer className="h-3.5 w-3.5" />
@@ -271,8 +255,8 @@ export function FinancialReportsSection({
               Cetak Paket Lengkap
             </Button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* SUB-TAB 1: LABA RUGI */}
       {subTab === 'laba_rugi' && (

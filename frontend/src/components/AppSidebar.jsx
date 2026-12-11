@@ -1,10 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
+  BarChart3,
+  BookOpen,
   Boxes,
+  Building2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -16,7 +20,10 @@ import {
   MapPin,
   Network,
   Package,
+  Receipt,
+  Scale,
   Settings,
+  TrendingUp,
   Truck,
   Users,
   Wallet,
@@ -27,7 +34,22 @@ import { ThemeToggle } from './ThemeToggle';
 
 export const MENU_DEFINITIONS = [
   { id: 'dashboard', href: '/', label: 'Dashboard', icon: LayoutDashboard, group: 'finance' },
-  { id: 'accounting', href: '/accounting', label: 'Akuntansi & Laporan', icon: Wallet, group: 'finance' },
+  {
+    id: 'accounting',
+    href: '/accounting?view=transactions',
+    basePath: '/accounting',
+    label: 'Laporan',
+    icon: BarChart3,
+    group: 'finance',
+    children: [
+      { id: 'transactions', href: '/accounting?view=transactions', label: 'Akuntansi (Buku Kas)', icon: Wallet },
+      { id: 'laba_rugi', href: '/accounting?view=laba_rugi', label: 'Laba Rugi', icon: TrendingUp },
+      { id: 'neraca', href: '/accounting?view=neraca', label: 'Neraca', icon: Scale },
+      { id: 'aktiva_tetap', href: '/accounting?view=aktiva_tetap', label: 'Daftar Aktiva Tetap', icon: Building2 },
+      { id: 'pajak', href: '/accounting?view=pajak', label: 'Laporan Pajak', icon: Receipt },
+      { id: 'accounts', href: '/accounting?view=accounts', label: 'Akun Perkiraan (COA)', icon: BookOpen },
+    ],
+  },
   { id: 'documents', href: '/documents', label: 'Nota & Invoice', icon: FileSpreadsheet, group: 'finance' },
 
   { id: 'stock', href: '/stock', label: 'Stok Barang', icon: Boxes, group: 'operations' },
@@ -45,15 +67,29 @@ export const MENU_DEFINITIONS = [
 ];
 
 const NAV_GROUPS = [
-  { key: 'finance', title: 'Keuangan & Tagihan' },
+  { key: 'finance', title: 'Keuangan & Laporan' },
   { key: 'operations', title: 'Operasional & Logistik' },
   { key: 'company', title: 'Perusahaan & Arsip' },
   { key: 'system', title: 'Sistem' },
 ];
 
-export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate }) {
+function SidebarContentInner({ collapsed = false, onToggleCollapse, onNavigate }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentView = pathname === '/accounting' ? searchParams.get('view') || 'transactions' : '';
   const { user, effectiveUser, isAdmin, canAccess, logout, pendingUsersCount } = useApp();
+
+  const [openMenus, setOpenMenus] = useState({ accounting: true });
+
+  useEffect(() => {
+    if (pathname === '/accounting') {
+      setOpenMenus((prev) => (prev.accounting ? prev : { ...prev, accounting: true }));
+    }
+  }, [pathname]);
+
+  const toggleSubmenu = (id) => {
+    setOpenMenus((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const visibleMenus = MENU_DEFINITIONS.filter((m) => {
     if (m.adminOnly) return isAdmin;
@@ -99,7 +135,7 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
         )}
       </div>
 
-      {/* Grouped Navigation */}
+      {/* Grouped Navigation with Tree Submenus */}
       <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 [scrollbar-width:thin] [scrollbar-color:rgba(148,163,184,0.2)_transparent]">
         {NAV_GROUPS.map((grp, groupIdx) => {
           const items = visibleMenus.filter((m) => m.group === grp.key);
@@ -117,7 +153,76 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
 
               {items.map((m) => {
                 const Icon = m.icon;
-                const active = pathname === m.href;
+                const hasChildren = Array.isArray(m.children) && m.children.length > 0;
+                const isGroupActive = hasChildren
+                  ? pathname === (m.basePath || m.href)
+                  : pathname === m.href;
+                const isExpanded = Boolean(openMenus[m.id]);
+
+                if (hasChildren && !collapsed) {
+                  return (
+                    <div key={m.id} className="space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSubmenu(m.id)}
+                        className={cn(
+                          'group relative flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors duration-150',
+                          isGroupActive
+                            ? 'bg-white/[0.06] font-semibold text-white'
+                            : 'font-medium text-slate-300 hover:bg-white/[0.04] hover:text-white'
+                        )}
+                      >
+                        <Icon
+                          className={cn(
+                            'h-4 w-4 shrink-0 transition-colors',
+                            isGroupActive ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
+                          )}
+                        />
+                        <span className="truncate flex-1 text-left">{m.label}</span>
+                        <ChevronDown
+                          className={cn(
+                            'h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150',
+                            !isExpanded && '-rotate-90'
+                          )}
+                        />
+                      </button>
+
+                      {isExpanded && (
+                        <div className="ml-4 mt-0.5 space-y-0.5 border-l border-white/[0.09] pl-2.5">
+                          {m.children.map((sub) => {
+                            const SubIcon = sub.icon;
+                            const subActive = pathname === '/accounting' && currentView === sub.id;
+                            return (
+                              <Link
+                                key={sub.id}
+                                href={sub.href}
+                                onClick={() => onNavigate?.(sub.id)}
+                                className={cn(
+                                  'group relative flex h-8 items-center gap-2 rounded-md px-2 text-[12.5px] transition-colors duration-150',
+                                  subActive
+                                    ? 'bg-emerald-500/15 font-semibold text-emerald-300'
+                                    : 'font-medium text-slate-400 hover:bg-white/[0.04] hover:text-slate-100'
+                                )}
+                              >
+                                {subActive && (
+                                  <span className="absolute -left-[11px] top-1/2 h-4 w-[2.5px] -translate-y-1/2 rounded-r-full bg-emerald-400" />
+                                )}
+                                <SubIcon
+                                  className={cn(
+                                    'h-3.5 w-3.5 shrink-0 transition-colors',
+                                    subActive ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
+                                  )}
+                                />
+                                <span className="truncate">{sub.label}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={m.id}
@@ -126,19 +231,19 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
                     title={collapsed ? m.label : undefined}
                     className={cn(
                       'group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors duration-150',
-                      active
+                      isGroupActive
                         ? 'bg-white/[0.08] font-semibold text-white'
                         : 'font-medium text-slate-400 hover:bg-white/[0.04] hover:text-slate-100',
                       collapsed && 'justify-center px-0'
                     )}
                   >
-                    {active && (
+                    {isGroupActive && (
                       <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-emerald-400" />
                     )}
                     <Icon
                       className={cn(
                         'h-4 w-4 shrink-0 transition-colors',
-                        active ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
+                        isGroupActive ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
                       )}
                     />
                     {!collapsed && <span className="truncate flex-1">{m.label}</span>}
@@ -214,6 +319,14 @@ export function SidebarContent({ collapsed = false, onToggleCollapse, onNavigate
         </div>
       </div>
     </div>
+  );
+}
+
+export function SidebarContent(props) {
+  return (
+    <Suspense fallback={<div className="h-full bg-[#0c111d]" />}>
+      <SidebarContentInner {...props} />
+    </Suspense>
   );
 }
 
