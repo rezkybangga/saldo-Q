@@ -167,7 +167,7 @@ export function DashboardView() {
       </div>
 
       {/* Operational Quick Tiles */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Link href="/stock" className="group">
           <Card className="h-full transition hover:border-primary/50 hover:shadow-md">
             <CardContent className="p-4 space-y-1">
@@ -221,17 +221,6 @@ export function DashboardView() {
               <div className="text-xl font-extrabold tabular-nums">{summary.total_photos}</div>
               <div className="text-xs font-bold">Gallery Kerja</div>
               <div className="text-[11px] text-muted-foreground">Bukti foto lapangan</div>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link href="/esurat" className="group">
-          <Card className="h-full transition hover:border-primary/50 hover:shadow-md">
-            <CardContent className="p-4 space-y-1">
-              <MailCheck className="h-5 w-5 text-purple-600 dark:text-purple-400" />
-              <div className="text-xl font-extrabold tabular-nums">{summary.total_letters}</div>
-              <div className="text-xs font-bold">Dokumen e-Surat</div>
-              <div className="text-[11px] text-muted-foreground">Jalan, Penawaran, PKS</div>
             </CardContent>
           </Card>
         </Link>

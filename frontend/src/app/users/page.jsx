@@ -24,7 +24,6 @@ const MENU_OPTIONS = [
   { id: 'contacts', label: 'Data Customer' },
   { id: 'documents', label: 'Penjualan (Nota, Kwitansi & Invoice)' },
   { id: 'gallery', label: 'Gallery Pengerjaan' },
-  { id: 'esurat', label: 'e-Surat Digital' },
   { id: 'assets', label: 'Aset Perusahaan' },
   { id: 'structural', label: 'Struktural & Driver' },
   { id: 'settings', label: 'Pengaturan Usaha' },

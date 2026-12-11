@@ -143,7 +143,7 @@ export function LoginScreen() {
               Saldo-Q Enterprise
             </h1>
             <p className="text-sm text-muted-foreground">
-              Akuntansi, Stok Stone Crusher &amp; Timbangan, Armada Truk &amp; e-Surat
+              Akuntansi, Penjualan, Stok Stone Crusher &amp; Armada Truk
             </p>
           </div>
         </div>

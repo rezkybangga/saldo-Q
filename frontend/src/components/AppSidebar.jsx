@@ -77,7 +77,7 @@ export const MENU_DEFINITIONS = [
 
   { id: 'assets', href: '/assets', label: 'Aset Perusahaan', icon: Package, group: 'company' },
   { id: 'structural', href: '/structural', label: 'Struktural', icon: Network, group: 'company' },
-  { id: 'esurat', href: '/esurat', label: 'e-Surat', icon: MailCheck, group: 'company' },
+  { id: 'esurat', href: '/esurat', label: 'e-Surat', icon: MailCheck, group: 'company', hidden: true },
   { id: 'gallery', href: '/gallery', label: 'Gallery Kerja', icon: Images, group: 'company' },
 
   { id: 'users', href: '/users', label: 'Manajemen User', icon: Users, group: 'system', adminOnly: true },
@@ -111,6 +111,7 @@ function SidebarContentInner({ collapsed = false, onToggleCollapse, onNavigate }
   };
 
   const visibleMenus = MENU_DEFINITIONS.filter((m) => {
+    if (m.hidden) return false;
     if (m.adminOnly) return isAdmin;
     return canAccess(m.id);
   });
